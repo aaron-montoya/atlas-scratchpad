@@ -67,3 +67,19 @@ window.RULES = [
       note: "The same website update says some people have been within 200 feet of the checkpoint. YouTube interview (paraphrase): multiple people, not working together, have solved at least six clues." }
   ]}
 ];
+
+// Small towns and personal spots labeled on Justin's book/website map. The rest of that map labels
+// state capitals, each state's highest peak, and national parks, monuments and big public areas,
+// so these stand out as chosen for personal reasons. Coordinates approximate.
+window.MAP_LABELS = [
+  { name: "Polaris, MT", lat: 45.3721, lng: -113.1180, why: "Tiny settlement in Grandpa Fitzwater's corner of Montana. Also the North Star (Ursa Minor)." },
+  { name: "Dillon, MT", lat: 45.2163, lng: -112.6375, why: "Small ranch town in Grandpa Fitzwater's country; on the memoir's southwest Montana place list." },
+  { name: "Cody, WY", lat: 44.5263, lng: -109.0565, why: "Not found in the memoir. Reason for the label unknown." },
+  { name: "Sinks Canyon State Park, WY", lat: 42.7380, lng: -108.8070, why: "One of his Fenn search spots; he could bring Tucker there." },
+  { name: "Redmond, WA", lat: 47.6740, lng: -122.1215, why: "His Microsoft years (memoir also names Novelty Hill and Union Hill Road)." },
+  { name: "Tucson, AZ", lat: 32.2226, lng: -110.9747, why: "Where he grew up; Brandon's memorial is in rough country near there." },
+  { name: "Lukeville, AZ", lat: 31.8820, lng: -112.8160, why: "Tiny border town. Not on the memoir's place list; reason unknown." },
+  { name: "Alamogordo, NM", lat: 32.8995, lng: -105.9603, why: "Posey family country in the Sacramento Mountains area." },
+  { name: "Cloudcroft, NM", lat: 32.9573, lng: -105.7428, why: "Posey family country; on the memoir's New Mexico place list." },
+  { name: "Heron Lake State Park, NM", lat: 36.6820, lng: -106.6920, why: "On the memoir's New Mexico place list." }
+];

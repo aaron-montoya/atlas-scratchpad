@@ -216,6 +216,14 @@ function initMap() {
       .bindTooltip(s.name, {permanent: false, direction: 'top', offset: [0, -6]}).addTo(cands);
   }
 
+  /* personal labels from his book map */
+  const mapLabels = L.layerGroup();
+  for (const s of (window.MAP_LABELS || [])) {
+    L.circleMarker([s.lat, s.lng], {radius: 7, color: '#fff', weight: 2, fillColor: '#7b1fa2', fillOpacity: 1})
+      .bindPopup(`<b>${esc(s.name)}</b>Labeled on Justin's map. ${esc(s.why)}`)
+      .bindTooltip(s.name.split(',')[0], {permanent: true, direction: 'right', offset: [8, 0], className: 'spot-label'}).addTo(mapLabels);
+  }
+
   /* my pins */
   const pinsLayer = L.layerGroup();
   let pins = store.get('pins', []);
@@ -248,7 +256,7 @@ function initMap() {
   });
 
   /* toggles */
-  const toggles = [['#lyr-land', land], ['#lyr-elev', elev], ['#lyr-states', states], ['#lyr-nps', nps], ['#lyr-fenn', fennSpots], ['#lyr-rings75', rings], ['#lyr-cands', cands], ['#lyr-pins', pinsLayer]];
+  const toggles = [['#lyr-land', land], ['#lyr-elev', elev], ['#lyr-states', states], ['#lyr-nps', nps], ['#lyr-fenn', fennSpots], ['#lyr-rings75', rings], ['#lyr-cands', cands], ['#lyr-maplabels', mapLabels], ['#lyr-pins', pinsLayer]];
   const saved = store.get('layers', {});
   for (const [sel, lyr] of toggles) {
     const cb = $(sel); if (sel in saved) cb.checked = saved[sel];

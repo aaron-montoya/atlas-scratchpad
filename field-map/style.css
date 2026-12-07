@@ -63,6 +63,7 @@ button,input,textarea{font:inherit;color:inherit}
 .leaflet-popup-content{margin:12px 14px}
 .leaflet-popup-content b{display:block;margin-bottom:2px}
 .spot-label{background:none;border:0;box-shadow:none;color:#123;font-weight:700;font-size:12px;text-shadow:0 0 3px #fff,0 0 3px #fff}
+.spot-label::before{display:none}
 
 @media (max-width:700px){
   .panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:62%;border-radius:14px 14px 0 0}
