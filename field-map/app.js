@@ -231,12 +231,15 @@ function initMap() {
       .bindPopup(`<b>${esc(s.name)}</b>Known Fenn search spot (approx.). ${esc(s.note)}`).addTo(fennSpots);
   }
 
-  /* candidate spots */
-  const cands = L.layerGroup();
+  /* candidate spots: the shortlist is drawn larger with its name showing; the rest sit behind their own toggle */
+  const shortlist = L.layerGroup(), cands = L.layerGroup();
   for (const s of CANDS) {
-    L.circleMarker([s.lat, s.lng], {radius: 7, color: '#fff', weight: 2, fillColor: '#ff6a13', fillOpacity: 1})
-      .bindPopup(`<b>${esc(s.name)}</b>${esc(s.note)}<br><span class="mono">${s.lat.toFixed(4)}, ${s.lng.toFixed(4)} (approx.)</span>`)
-      .bindTooltip(s.name, {permanent: false, direction: 'top', offset: [0, -6]}).addTo(cands);
+    const m = L.circleMarker([s.lat, s.lng], s.short
+        ? {radius: 10, color: '#1b1b1b', weight: 3, fillColor: '#ffd21f', fillOpacity: 1}
+        : {radius: 7, color: '#fff', weight: 2, fillColor: '#ff6a13', fillOpacity: 1})
+      .bindPopup(`<b>${esc(s.name)}</b>${s.short ? '<i>Shortlist.</i> ' : ''}${esc(s.note)}<br><span class="mono">${s.lat.toFixed(4)}, ${s.lng.toFixed(4)} (approx.)</span>`)
+      .bindTooltip(s.name, {permanent: !!s.short, direction: 'top', offset: [0, s.short ? -10 : -6], className: s.short ? 'short-label' : ''});
+    m.addTo(s.short ? shortlist : cands);
   }
 
   /* personal labels from his book map */
@@ -283,7 +286,7 @@ function initMap() {
   });
 
   /* toggles */
-  const toggles = [['#lyr-land', land], ['#lyr-elev', elev], ['#lyr-states', states], ['#lyr-nps', nps], ['#lyr-fenn', fennSpots], ['#lyr-rings75', rings], ['#lyr-cands', cands], ['#lyr-maplabels', mapLabels], ['#lyr-pins', pinsLayer]];
+  const toggles = [['#lyr-land', land], ['#lyr-elev', elev], ['#lyr-states', states], ['#lyr-nps', nps], ['#lyr-fenn', fennSpots], ['#lyr-rings75', rings], ['#lyr-short', shortlist], ['#lyr-others', cands], ['#lyr-maplabels', mapLabels], ['#lyr-pins', pinsLayer]];
   const saved = store.get('layers', {});
   for (const [sel, lyr] of toggles) {
     const cb = $(sel); if (sel in saved) cb.checked = saved[sel];

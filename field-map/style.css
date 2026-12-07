@@ -164,3 +164,7 @@ mark{background:#ffd8bf;color:#000;border-radius:2px}
 .radius-form label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
 .radius-form input{width:84px;min-height:40px;padding:6px 8px;font-size:16px;border:1px solid var(--line);border-radius:8px}
 .radius-form .tool{min-height:40px;padding:6px 12px}
+
+/* shortlist pin labels */
+.leaflet-tooltip.short-label{background:#1b1b1b;color:#fff;border:0;font-weight:600;font-size:12px;padding:2px 7px;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.leaflet-tooltip.short-label::before{border-top-color:#1b1b1b}

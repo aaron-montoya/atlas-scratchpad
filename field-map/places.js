@@ -19,7 +19,9 @@ window.FENN_SPOTS = [
 ];
 
 window.CANDIDATES = [
-  { name: "Baker's Hole", lat: 44.7042, lng: -111.1014, note: "Campground on the Madison. In the memoir Justin holds a spot here for Brandon (\"I wait for you\"), who then claims \"his temporary kingdom\"." },
+  { name: "Baker's Hole", short: true, lat: 44.7042, lng: -111.1014, note: "Campground on the Madison. In the memoir Justin holds a spot here for Brandon (\"I wait for you\"), who then claims \"his temporary kingdom\"." },
+  { name: "Maddox Hole", short: true, lat: 45.6293707, lng: -112.6919687, note: "USGS position. Officially classed as a bend of the Big Hole River at Melrose, so the bend and the Hole are one feature. Land around it is private or unmarked. Salmon Fly Fishing Access Site (state land, 45.62439, -112.68805) is about 0.4 mi away. Maiden Rock is a few miles upstream." },
+  { name: "Blacktail Deer Creek", short: true, lat: 45.22375, lng: -112.6378, note: "Pin is at Blacktail Meadows Fishing Access Site in Dillon, near the creek's mouth. Grandpa Fitzwater's home creek. The memoir says it taught him \"about waiting, about hope\" and that \"each cast was a story\". The creek runs about 38 miles; the Blacktail Wildlife Management Area and BLM land are upstream." },
   { name: "Wisdom, MT", lat: 45.6177, lng: -113.4479, note: "Stanza 1 \"Wisdom\". Lewis and Clark named the Big Hole the Wisdom River." },
   { name: "Jackson, MT", lat: 45.3672, lng: -113.4092, note: "Upper Big Hole valley (upriver from Wisdom)." },
   { name: "Wise River, MT", lat: 45.7924, lng: -112.9497, note: "Where the Big Hole bends east and the Pioneer Mountains Scenic Byway starts." },
