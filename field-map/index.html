@@ -26,14 +26,47 @@
 <main>
   <!-- MAP VIEW -->
   <section id="view-map" class="view">
+    <nav class="rail" id="rail" aria-label="Map tools">
+      <button type="button" data-tool="inspect" aria-label="Inspect & elevation" title="Inspect & elevation (V)" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l13 8-6 1.6L10 19z"/></svg></button>
+      <button type="button" data-tool="measure" aria-label="Measure distance" title="Measure distance (M)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7.5 12.5l2 2M10.5 9.5l2 2M13.5 6.5l2 2"/></svg></button>
+      <button type="button" data-tool="bearing" aria-label="Bearing line" title="Bearing line (B)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2.2 4.8-4.8 2.2 2.2-4.8z"/></svg></button>
+      <hr>
+      <button type="button" data-tool="line" aria-label="Draw line" title="Draw line (L)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/></svg></button>
+      <button type="button" data-tool="polygon" aria-label="Draw area" title="Draw area (A)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l8 5.8-3 9.7H7L4 9.3z"/></svg></button>
+      <button type="button" data-tool="rect" aria-label="Draw rectangle" title="Draw rectangle (R)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button>
+      <button type="button" data-tool="circle" aria-label="Draw circle" title="Draw circle (C)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.2"/></svg></button>
+      <button type="button" data-tool="text" aria-label="Text note" title="Text note (T)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V4.5h14V7M12 4.5v15M9 19.5h6"/></svg></button>
+      <hr>
+      <button type="button" data-tool="ring" aria-label="1-mile ring from parking" title="1-mile ring from parking (O)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="2.5 2.5"/><circle cx="12" cy="12" r="2"/></svg></button>
+      <button type="button" data-tool="pin" aria-label="Add a pin" title="Add a pin (N)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-6.4-6-11a6 6 0 0 1 12 0c0 4.6-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg></button>
+      <hr>
+      <button type="button" data-tool="edit" aria-label="Edit shapes" title="Edit shapes (E)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.5l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
+      <button type="button" data-tool="move" aria-label="Move shapes" title="Move shapes (G)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></button>
+      <button type="button" data-tool="erase" aria-label="Erase shapes" title="Erase shapes (X)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h12"/><path d="M4.5 15.5l9-10 6 5.5-8.5 9H8z"/><path d="M9 11l5.5 5"/></svg></button>
+    </nav>
     <div id="mapCanvas" aria-label="Map"></div>
-    <form class="coordbar" id="coordForm" autocomplete="off">
-      <input id="coordIn" placeholder="Coordinates, e.g. 45.87066 -113.22433" aria-label="Coordinates to pin" enterkeyhint="go">
-      <button class="tool" type="submit">Pin</button>
-    </form>
-    <p class="coordmsg" id="coordMsg" role="status" hidden></p>
+    <div class="optbar" id="optbar">
+      <strong class="ttl" id="optTitle">Inspect</strong>
+      <div class="grp" data-show="bearing" hidden>
+        <label>Bearing <input type="number" id="brgDeg" value="20" min="0" max="360" step="0.1" inputmode="decimal" aria-label="Bearing in degrees">°</label>
+        <label>Length <input type="number" id="brgDist" value="1" min="0.01" step="0.01" inputmode="decimal" aria-label="Length in miles"> mi</label>
+      </div>
+      <div class="grp" data-show="measure" hidden>
+        <output class="measure-out" id="measureOut">Tap the first point.</output>
+        <button class="tool ghost" type="button" id="measureDone" hidden>Finish</button>
+        <button class="tool ghost" type="button" id="clearMeasure">Clear</button>
+      </div>
+      <div class="grp" data-show="ring" hidden><button class="tool ghost" type="button" id="clearRings">Clear rings</button></div>
+      <div class="grp" data-show="line polygon rect circle text edit move erase bearing" hidden><button class="tool ghost" type="button" id="clearDraw">Delete all drawings</button></div>
+      <p class="hint" id="toolHint">Tap the map to read elevation.</p>
+      <form class="coordbar" id="coordForm" autocomplete="off">
+        <input id="coordIn" placeholder="Go to coordinates, e.g. 45.87066 -113.22433" aria-label="Coordinates to pin" enterkeyhint="go">
+        <button class="tool" type="submit">Pin</button>
+      </form>
+      <p class="coordmsg" id="coordMsg" role="status" hidden></p>
+    </div>
     <aside class="panel" id="panel">
-      <button class="panel-toggle" id="panelToggle" aria-expanded="true">Layers &amp; tools</button>
+      <button class="panel-toggle" id="panelToggle" aria-expanded="true">Layers</button>
       <div class="panel-body">
         <h2>Layers</h2>
         <div class="layer" data-layer="land">
@@ -69,28 +102,6 @@
           <label><input type="checkbox" id="lyr-cands" checked> Candidate spots (approx.)</label>
           <label><input type="checkbox" id="lyr-pins" checked> My pins</label>
         </div>
-
-        <h2>Tools</h2>
-        <div class="tools">
-          <button class="tool" id="toolElev" aria-pressed="true">Elevation on tap</button>
-          <button class="tool" id="toolMeasure" aria-pressed="false">Measure distance</button>
-          <button class="tool" id="toolBearing" aria-pressed="false">Bearing line</button>
-          <button class="tool" id="toolDraw" aria-pressed="false">Draw shapes</button>
-          <button class="tool" id="toolMile" aria-pressed="false">1-mile ring</button>
-          <button class="tool" id="toolPin" aria-pressed="false">Add a pin</button>
-        </div>
-        <div class="bearing" id="bearingBox" hidden>
-          <label>Bearing (°) <input type="number" id="brgDeg" value="20" min="0" max="360" step="0.1" inputmode="decimal"></label>
-          <label>Length (mi) <input type="number" id="brgDist" value="1" min="0.01" step="0.01" inputmode="decimal"></label>
-        </div>
-        <p class="hint" id="toolHint">Tap the map to read elevation.</p>
-        <p class="measure-out" id="measureOut" hidden></p>
-        <div class="tools">
-          <button class="tool ghost" id="measureDone" hidden>Finish this measurement</button>
-          <button class="tool ghost" id="clearMile">Clear rings &amp; measurements</button>
-          <button class="tool ghost" id="clearDraw">Delete all drawings</button>
-        </div>
-        <p class="hint">Bearings are from true north. A compass reads magnetic north, which in southwest Montana is roughly 11–12° east of true, so a compass bearing of 20° is about 31–32° true. Check NOAA's declination calculator for the exact value.</p>
 
         <h2>Base map</h2>
         <div class="seg" id="baseSeg">

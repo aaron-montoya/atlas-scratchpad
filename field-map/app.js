@@ -88,8 +88,9 @@ function setStatus(id, st) { const el = $('#st-' + id); if (el) el.className = '
 
 function initMap() {
   if (L.PM) L.PM.setOptIn(true); // only our drawings are editable, never the data layers
-  map = L.map('mapCanvas', {zoomControl: true, worldCopyJump: true, preferCanvas: true, pmIgnore: false}).setView(store.get('view', [45.0, -111.9]), store.get('zoom', 7));
+  map = L.map('mapCanvas', {zoomControl: false, worldCopyJump: true, preferCanvas: true, pmIgnore: false}).setView(store.get('view', [45.0, -111.9]), store.get('zoom', 7));
   map.on('moveend', () => { const c = map.getCenter(); store.set('view', [c.lat, c.lng]); store.set('zoom', map.getZoom()); });
+  L.control.zoom({position: 'bottomleft'}).addTo(map);
   L.control.scale({imperial: true, metric: false}).addTo(map);
   // Don't fetch tiles mid-zoom; load once the map settles.
   const calm = {updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 2};
@@ -315,44 +316,64 @@ function initMap() {
     if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Tap again to delete all'; setTimeout(() => { delete b.dataset.confirm; b.textContent = 'Delete all drawings'; }, 4000); return; }
     drawn.forEach(l => l.remove()); drawn.clear(); saveDrawings(); delete b.dataset.confirm; b.textContent = 'Delete all drawings';
   };
-  let drawOn = false;
-  function setDraw(on) {
-    drawOn = on && !!map.pm; $('#toolDraw').setAttribute('aria-pressed', String(drawOn));
-    if (!map.pm) { $('#toolHint').textContent = 'The drawing tools didn’t load. Check your connection and reload.'; return; }
-    if (drawOn) map.pm.addControls({position: 'topleft', drawMarker: false, drawCircleMarker: false, drawPolyline: true, drawRectangle: true, drawPolygon: true, drawCircle: true, drawText: true, editMode: true, dragMode: true, cutPolygon: false, removalMode: true, rotateMode: false});
-    else { map.pm.disableDraw(); map.pm.disableGlobalEditMode(); map.pm.disableGlobalDragMode(); map.pm.disableGlobalRemovalMode(); map.pm.removeControls(); }
-  }
   const pmBusy = () => !!(map.pm && (map.pm.globalDrawModeEnabled() || map.pm.globalEditModeEnabled() || map.pm.globalRemovalModeEnabled() || map.pm.globalDragModeEnabled()));
 
-  /* tools */
-  let tool = 'elev';
-  const mileRings = L.layerGroup().addTo(map), measures = L.layerGroup().addTo(map);
-  const hints = {
-    elev: 'Tap the map to read elevation.',
-    measure: 'Tap points to measure. Each tap adds a leg; tap “Finish” to start a new measurement.',
-    bearing: 'Set a bearing and length, then tap the start point. The line is saved with your drawings.',
-    mile: 'Tap where you’d park to draw a 1-mile ring.',
-    pin: 'Tap the map where the pin goes.'
+  /* tools: left rail + options bar */
+  const TOOLS = {
+    inspect: {name: 'Inspect', key: 'v', hint: 'Tap the map to read elevation. Drag to pan.'},
+    measure: {name: 'Measure', key: 'm', hint: 'Tap points to measure. Each tap adds a leg.'},
+    bearing: {name: 'Bearing line', key: 'b', hint: 'Tap the start point. Map bearings are from true north; a compass bearing of 20° is about 31–32° true in SW Montana.'},
+    line: {name: 'Line', key: 'l', draw: 'Line', hint: 'Tap to add points; tap the last point again to finish.'},
+    polygon: {name: 'Area', key: 'a', draw: 'Polygon', hint: 'Tap the corners; tap the first point to close the shape.'},
+    rect: {name: 'Rectangle', key: 'r', draw: 'Rectangle', hint: 'Tap two opposite corners.'},
+    circle: {name: 'Circle', key: 'c', draw: 'Circle', hint: 'Tap the center, then tap again at the edge.'},
+    text: {name: 'Text note', key: 't', draw: 'Text', hint: 'Tap where the note goes, then type.'},
+    ring: {name: '1-mile ring', key: 'o', hint: 'Tap where you’d park to see everything within a mile.'},
+    pin: {name: 'Pin', key: 'n', hint: 'Tap where the pin goes, or type coordinates.'},
+    edit: {name: 'Edit shapes', key: 'e', mode: 'Edit', hint: 'Drag a shape’s points to reshape it. Labels update as you go.'},
+    move: {name: 'Move shapes', key: 'g', mode: 'Drag', hint: 'Drag a shape to move it.'},
+    erase: {name: 'Erase shapes', key: 'x', mode: 'Removal', hint: 'Tap a shape to delete it.'}
   };
+  let tool = 'inspect';
+  const mileRings = L.layerGroup().addTo(map), measures = L.layerGroup().addTo(map);
   let mPts = [], mLine = null, mMarks = [];
-  function finishMeasure() { mPts = []; mLine = null; mMarks = []; $('#measureDone').hidden = true; }
+  function finishMeasure() { mPts = []; mLine = null; mMarks = []; $('#measureDone').hidden = true; $('#measureOut').textContent = 'Tap the first point.'; }
+  function stopGeoman() {
+    if (!map.pm) return;
+    const safe = f => { try { f(); } catch (err) { console.warn(err); } };
+    safe(() => map.pm.disableDraw());
+    if (map.pm.globalEditModeEnabled()) safe(() => map.pm.disableGlobalEditMode());
+    if (map.pm.globalDragModeEnabled()) safe(() => map.pm.disableGlobalDragMode());
+    if (map.pm.globalRemovalModeEnabled()) safe(() => map.pm.disableGlobalRemovalMode());
+  }
   function setTool(t) {
+    const def = TOOLS[t]; if (!def) return;
     if (tool === 'measure' && t !== 'measure') finishMeasure();
+    stopGeoman();
     tool = t;
-    for (const [id, k] of [['#toolElev', 'elev'], ['#toolMeasure', 'measure'], ['#toolBearing', 'bearing'], ['#toolMile', 'mile'], ['#toolPin', 'pin']]) $(id).setAttribute('aria-pressed', String(k === t));
-    $('#toolHint').textContent = hints[t];
-    $('#bearingBox').hidden = t !== 'bearing';
-    map.getContainer().style.cursor = t === 'elev' ? '' : 'crosshair';
+    let hint = def.hint;
+    if (def.draw || def.mode) {
+      if (!map.pm) hint = 'The drawing tools didn’t load. Check your connection and reload.';
+      else if (def.draw) map.pm.enableDraw(def.draw, {continueDrawing: true});
+      else { try { map.pm['enableGlobal' + def.mode + 'Mode'](); } catch (err) { console.warn(err); hint = 'Couldn’t start that tool. Reload and try again.'; } }
+    }
+    document.querySelectorAll('#rail [data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
+    document.querySelectorAll('#optbar [data-show]').forEach(g => { g.hidden = !g.dataset.show.split(' ').includes(t); });
+    $('#optTitle').textContent = def.name; $('#toolHint').textContent = hint;
+    map.getContainer().style.cursor = t === 'inspect' || def.mode ? '' : 'crosshair';
     if (t === 'measure') map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
   }
-  $('#toolElev').onclick = () => setTool('elev');
-  $('#toolMeasure').onclick = () => setTool('measure');
-  $('#toolBearing').onclick = () => setTool('bearing');
-  $('#toolDraw').onclick = () => setDraw(!drawOn);
-  $('#toolMile').onclick = () => setTool('mile');
-  $('#toolPin').onclick = () => setTool('pin');
+  $('#rail').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool === tool && tool !== 'inspect' ? 'inspect' : b.dataset.tool); });
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]') || $('#view-map').hidden) return;
+    if (e.key === 'Escape') { setTool('inspect'); return; }
+    const hit = Object.entries(TOOLS).find(([, d]) => d.key === e.key.toLowerCase());
+    if (hit) { e.preventDefault(); setTool(hit[0]); }
+  });
+  map.on('pm:globaleditmodetoggled pm:globaldragmodetoggled pm:globalremovalmodetoggled', e => { if (!e.enabled && TOOLS[tool].mode) setTool('inspect'); });
   $('#measureDone').onclick = finishMeasure;
-  $('#clearMile').onclick = () => { mileRings.clearLayers(); measures.clearLayers(); finishMeasure(); $('#measureOut').hidden = true; };
+  $('#clearMeasure').onclick = () => { measures.clearLayers(); finishMeasure(); };
+  $('#clearRings').onclick = () => mileRings.clearLayers();
 
   function addMeasurePoint(ll) {
     mPts.push(ll);
@@ -367,7 +388,7 @@ function initMap() {
       mMarks[n - 1].bindTooltip(fmtDist(total), {permanent: true, direction: 'right', offset: [6, 0], className: 'measure-label'});
     }
     $('#measureOut').textContent = n > 1 ? txt : 'Tap the next point.';
-    $('#measureOut').hidden = false; $('#measureDone').hidden = n < 2;
+    $('#measureDone').hidden = n < 2;
   }
 
   let pending = null;
@@ -381,7 +402,7 @@ function initMap() {
       const l = L.polyline([ll, destination(ll, deg, mi * MILE)], {...DRAW, pmIgnore: false}).addTo(map);
       attach(l); saveDrawings(); return;
     }
-    if (tool === 'mile') {
+    if (tool === 'ring') {
       L.circle(ll, {radius: MILE, color: '#ff6a13', weight: 2, fillOpacity: .08}).addTo(mileRings);
       L.circleMarker(ll, {radius: 4, color: '#ff6a13', fillOpacity: 1}).bindPopup('Parking spot<br>Ring = 1 mile straight-line').addTo(mileRings);
     } else if (tool === 'pin') {
@@ -398,7 +419,7 @@ function initMap() {
   $('#pinForm').addEventListener('submit', e => {
     e.preventDefault(); if (!pending) return;
     pins.push({name: $('#pinName').value.trim() || 'Pin', note: $('#pinNote').value.trim(), lat: pending.lat, lng: pending.lng});
-    savePins(); pending = null; $('#pinForm').hidden = true; setTool('elev');
+    savePins(); pending = null; $('#pinForm').hidden = true; setTool('inspect');
     if (!$('#lyr-pins').checked) { $('#lyr-pins').checked = true; $('#lyr-pins').dispatchEvent(new Event('change')); }
   });
   $('#pinCancel').onclick = () => { pending = null; $('#pinForm').hidden = true; };
