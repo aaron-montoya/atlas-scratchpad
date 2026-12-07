@@ -91,6 +91,27 @@ function initMap() {
   map = L.map('mapCanvas', {zoomControl: false, worldCopyJump: true, preferCanvas: true, pmIgnore: false}).setView(store.get('view', [45.0, -111.9]), store.get('zoom', 7));
   map.on('moveend', () => { const c = map.getCenter(); store.set('view', [c.lat, c.lng]); store.set('zoom', map.getZoom()); });
   L.control.zoom({position: 'bottomleft'}).addTo(map);
+  // Right-drag pans the map (like design apps); the right-click menu is turned off over the map.
+  {
+    const el = map.getContainer(); let pan = null;
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('mousedown', e => {
+      if (e.button !== 2) return;
+      e.preventDefault(); e.stopPropagation();
+      map.stop(); pan = {x: e.clientX, y: e.clientY, cursor: el.style.cursor, moved: false};
+      el.style.cursor = 'grabbing';
+    }, true);
+    window.addEventListener('mousemove', e => {
+      if (!pan) return;
+      const dx = e.clientX - pan.x, dy = e.clientY - pan.y; if (!dx && !dy) return;
+      pan.x = e.clientX; pan.y = e.clientY; pan.moved = true;
+      if (map._rawPanBy) { map._rawPanBy(L.point(-dx, -dy)); map.fire('move'); } else map.panBy([-dx, -dy], {animate: false});
+    });
+    window.addEventListener('mouseup', e => {
+      if (!pan || e.button !== 2) return;
+      el.style.cursor = pan.cursor; if (pan.moved && map._rawPanBy) map.fire('moveend'); pan = null;
+    });
+  }
   L.control.scale({imperial: true, metric: false}).addTo(map);
   // Don't fetch tiles mid-zoom; load once the map settles.
   const calm = {updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 2};
