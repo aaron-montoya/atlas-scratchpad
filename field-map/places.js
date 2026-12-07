@@ -11,7 +11,10 @@ window.FENN_SPOTS = [
   { name: "Sentinel Creek", lat: 44.5550, lng: -110.8450, note: "Firehole tributary, Midway area." },
   { name: "Iron Springs (approx.)", lat: 44.6700, lng: -110.7300, note: "Along the Gibbon River. Where Brandon first joined his Fenn search." },
   { name: "Stevenson Island", lat: 44.5150, lng: -110.4050, note: "Yellowstone Lake." },
-  { name: "Sinks Canyon", lat: 42.7380, lng: -108.8070, note: "Near Lander, WY. Outside the park, where Tucker could come." }
+  { name: "Sinks Canyon", lat: 42.7380, lng: -108.8070, note: "Near Lander, WY. Outside the park, where Tucker could come." },
+  // Named in press coverage of his Fenn search (ExplorersWeb): "from ... Ojo Caliente, New Mexico, to ... Glacier National Park, Montana".
+  { name: "Ojo Caliente, NM", lat: 36.3036, lng: -106.0539, note: "Named in press coverage of his Fenn search." },
+  { name: "Glacier National Park (somewhere in it)", lat: 48.6967, lng: -113.7183, note: "Named in press coverage of his Fenn search; exact spots unknown." }
   // Not placed (location unknown): Highway Hole, Iron Pipe / "Water Hole", Secret Valley.
 ];
 
@@ -41,9 +44,9 @@ window.RULES = [
     { title: "National parks: not ruled out, but unlikely for the hide", map: "Park Service layer",
       quotes: [["I'm not going to say yes or no", "Q&A notes: Are national parks ruled out?"], ["If your dog is the outdoors type, absolutely!", "Website: Can I bring my dog?"], ["Yes but things can change.", "Q&A notes: Can you bring dogs without breaking the rules of the area?"]],
       note: "Most parks charge entry and ban dogs on trails, which conflicts with the no-fee and dog answers. Those answers are about the hide spot, not every clue." },
-    { title: "Within 75 miles of a place he searched for Fenn", map: "75-mile rings",
-      quotes: [["Yeah that’s true. At some point I searched within that 75 mile radius.", "Q&A notes"]],
-      note: "The rings use only the spots named in the memoir. He searched for years, so the real list is longer." },
+    { title: "Within 75 miles of a place he searched for Fenn (weak filter)", map: "Known Fenn spots, optional rings",
+      quotes: [["Yeah that’s true. At some point I searched within that 75 mile radius. When I first heard about the Fenn treasure I thought it was any mountain that is rocky, not just The Rocky Mountains.", "Q&A notes"]],
+      note: "He searched for years and widely, and there's no complete list of where. The known spots come from the memoir's 2018 list and press coverage, so the rings are reference only and can't rule a place out." },
     { title: "A mile or less on foot", map: "1-mile ring tool",
       quotes: [["You don’t need to go more than a mile for where the treasure is at.", "Q&A notes"], ["You don't need to hike more than a mile to figure out where the treasure is at.", "Website"], ["You don’t need a high-clearance vehicle to find the treasure.", "Website FAQ"]] },
     { title: "Inside the book's mapped search area", map: "Use the book map",

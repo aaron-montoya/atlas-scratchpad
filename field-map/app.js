@@ -200,13 +200,12 @@ function initMap() {
       }).catch(() => { setStatus('nps', 'err'); npsLoaded = false; });
   }
 
-  /* 75-mile rings */
-  const rings = L.layerGroup();
-  rings.addLayer(new RingMask(FENN, 75 * MILE));
+  /* known Fenn search spots, with optional 75-mile rings (reference only) */
+  const fennSpots = L.layerGroup(), rings = L.layerGroup();
   for (const s of FENN) {
     L.circle([s.lat, s.lng], {radius: 75 * MILE, pane: 'areas', color: '#1565c0', weight: 1, dashArray: '5 5', fill: false, interactive: false}).addTo(rings);
     L.circleMarker([s.lat, s.lng], {radius: 5, color: '#fff', weight: 2, fillColor: '#1565c0', fillOpacity: 1})
-      .bindPopup(`<b>${esc(s.name)}</b>Fenn search spot (approx.). ${esc(s.note)}<br>Ring: 75 miles.`).addTo(rings);
+      .bindPopup(`<b>${esc(s.name)}</b>Known Fenn search spot (approx.). ${esc(s.note)}`).addTo(fennSpots);
   }
 
   /* candidate spots */
@@ -249,7 +248,7 @@ function initMap() {
   });
 
   /* toggles */
-  const toggles = [['#lyr-land', land], ['#lyr-elev', elev], ['#lyr-states', states], ['#lyr-nps', nps], ['#lyr-rings', rings], ['#lyr-cands', cands], ['#lyr-pins', pinsLayer]];
+  const toggles = [['#lyr-land', land], ['#lyr-elev', elev], ['#lyr-states', states], ['#lyr-nps', nps], ['#lyr-fenn', fennSpots], ['#lyr-rings75', rings], ['#lyr-cands', cands], ['#lyr-pins', pinsLayer]];
   const saved = store.get('layers', {});
   for (const [sel, lyr] of toggles) {
     const cb = $(sel); if (sel in saved) cb.checked = saved[sel];
@@ -344,33 +343,6 @@ function makeElevWorker() {
     };`;
   try { return new Worker(URL.createObjectURL(new Blob([src], {type: 'text/javascript'}))); } catch { return null; }
 }
-
-/* shades everything farther than r metres from every point (the area outside all rings) */
-const RingMask = L.Layer.extend({
-  initialize(pts, r) { this._pts = pts; this._r = r; },
-  onAdd(m) {
-    this._m = m; this._c = L.DomUtil.create('canvas', 'leaflet-zoom-hide');
-    this._c.style.pointerEvents = 'none';
-    m.getPane('areas').appendChild(this._c);
-    m.on('moveend zoomend resize viewreset', this._draw, this); this._draw();
-  },
-  onRemove(m) { m.off('moveend zoomend resize viewreset', this._draw, this); this._c.remove(); },
-  _draw() {
-    const m = this._m, s = m.getSize(), c = this._c;
-    L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0]));
-    c.width = s.x; c.height = s.y;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = 'rgba(40,52,70,0.28)'; ctx.fillRect(0, 0, s.x, s.y);
-    ctx.globalCompositeOperation = 'destination-out';
-    for (const p of this._pts) {
-      const ctr = m.latLngToContainerPoint([p.lat, p.lng]);
-      const dLng = this._r / (111320 * Math.cos(p.lat * Math.PI / 180));
-      const edge = m.latLngToContainerPoint([p.lat, p.lng + dLng]);
-      ctx.beginPath(); ctx.arc(ctr.x, ctr.y, Math.abs(edge.x - ctr.x), 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.globalCompositeOperation = 'source-over';
-  }
-});
 
 /* elevation lookup at a point (zoom 14 Terrarium tile) */
 const tileCache = new Map();
