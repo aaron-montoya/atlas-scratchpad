@@ -306,40 +306,151 @@ function initMap() {
     if (l instanceof L.Polyline) { const p = l.getLatLngs(); return fmtDist(pathLength(p)) + (p.length === 2 ? ` · ${bearing(p[0], p[1]).toFixed(1)}°` : ''); }
     return null;
   }
-  function label(l) { const d = describe(l); if (!d) return; if (l.getTooltip()) l.setTooltipContent(d); else l.bindTooltip(d, {permanent: true, direction: 'center', className: 'measure-label'}); }
+  /* per-shape details: name, color, hidden. The list in the side panel edits these. */
+  const COLORS = ['#c2185b', '#1565c0', '#2e7d32', '#ef6c00', '#6a1b9a', '#111111'];
+  let shapeSeq = 0, selShape = null, shapeMode = null;
+  const kind = l => l instanceof L.Circle ? 'Circle' : l instanceof L.Polygon ? 'Area' : l instanceof L.Polyline ? 'Line' : (l instanceof L.Marker && l.options.textMarker) ? 'Note' : 'Marker';
+  function meta(l) { if (!l._fm) l._fm = {id: ++shapeSeq, name: '', color: DRAW.color, hidden: false}; return l._fm; }
+  function shapeName(l) {
+    const m = meta(l); if (m.name) return m.name;
+    if (kind(l) === 'Note') { const t = l.pm && l.pm.getText ? l.pm.getText() : l.options.text; if (t) return t; }
+    return `${kind(l)} ${m.id}`;
+  }
+  function label(l) {
+    const d = describe(l); if (!d) return;
+    const t = (meta(l).name ? meta(l).name + ' · ' : '') + d;
+    if (l.getTooltip()) l.setTooltipContent(t); else l.bindTooltip(t, {permanent: true, direction: 'center', className: 'measure-label'});
+  }
+  function restyle(l) { if (l.setStyle) l.setStyle({color: meta(l).color, weight: l === selShape ? 5 : DRAW.weight}); }
   function saveDrawings() {
     const out = [];
     drawn.forEach(l => {
-      if (l instanceof L.Circle) { const c = l.getLatLng(); out.push({t: 'circle', c: [c.lat, c.lng], r: l.getRadius()}); }
-      else if (l instanceof L.Polygon) out.push({t: 'poly', p: l.getLatLngs()[0].map(x => [x.lat, x.lng])});
-      else if (l instanceof L.Polyline) out.push({t: 'line', p: l.getLatLngs().map(x => [x.lat, x.lng])});
-      else if (l instanceof L.Marker && l.options.textMarker) { const c = l.getLatLng(); out.push({t: 'text', c: [c.lat, c.lng], text: l.pm && l.pm.getText ? l.pm.getText() : l.options.text || ''}); }
-      else if (l instanceof L.Marker) { const c = l.getLatLng(); out.push({t: 'marker', c: [c.lat, c.lng]}); }
+      const m = meta(l), x = {i: m.id};
+      if (m.name) x.n = m.name;
+      if (m.color !== DRAW.color) x.col = m.color;
+      if (m.hidden) x.h = 1;
+      if (l instanceof L.Circle) { const c = l.getLatLng(); out.push({t: 'circle', c: [c.lat, c.lng], r: l.getRadius(), ...x}); }
+      else if (l instanceof L.Polygon) out.push({t: 'poly', p: l.getLatLngs()[0].map(q => [q.lat, q.lng]), ...x});
+      else if (l instanceof L.Polyline) out.push({t: 'line', p: l.getLatLngs().map(q => [q.lat, q.lng]), ...x});
+      else if (l instanceof L.Marker && l.options.textMarker) { const c = l.getLatLng(); out.push({t: 'text', c: [c.lat, c.lng], text: l.pm && l.pm.getText ? l.pm.getText() : l.options.text || '', ...x}); }
+      else if (l instanceof L.Marker) { const c = l.getLatLng(); out.push({t: 'marker', c: [c.lat, c.lng], ...x}); }
     });
     store.set('drawings', out);
+    renderShapes();
   }
   function attach(l) {
-    drawn.add(l); label(l);
+    drawn.add(l); meta(l); restyle(l); label(l);
     l.on('pm:edit pm:dragend pm:textchange pm:rotateend', () => { label(l); saveDrawings(); });
   }
   function makeDrawing(d) {
-    const o = {...DRAW, pmIgnore: false};
-    if (d.t === 'circle') return L.circle(d.c, {...o, radius: +d.r});
-    if (d.t === 'poly') return L.polygon(d.p, o);
-    if (d.t === 'line') return L.polyline(d.p, o);
-    if (d.t === 'text') return L.marker(d.c, {pmIgnore: false, textMarker: true, text: String(d.text || '')});
-    if (d.t === 'marker') return L.marker(d.c, {pmIgnore: false});
-    return null;
+    const col = COLORS.includes(d.col) ? d.col : DRAW.color;
+    const o = {...DRAW, color: col, pmIgnore: false};
+    let l = null;
+    if (d.t === 'circle') l = L.circle(d.c, {...o, radius: +d.r});
+    else if (d.t === 'poly') l = L.polygon(d.p, o);
+    else if (d.t === 'line') l = L.polyline(d.p, o);
+    else if (d.t === 'text') l = L.marker(d.c, {pmIgnore: false, textMarker: true, text: String(d.text || '')});
+    else if (d.t === 'marker') l = L.marker(d.c, {pmIgnore: false});
+    if (l) { const id = Number.isInteger(d.i) && d.i > 0 ? d.i : ++shapeSeq; shapeSeq = Math.max(shapeSeq, id); l._fm = {id, name: String(d.n || '').slice(0, 60), color: col, hidden: !!d.h}; }
+    return l;
   }
-  function importDrawings(list) { for (const d of list) { const l = makeDrawing(d); if (l) { l.addTo(map); attach(l); } } saveDrawings(); }
-  for (const d of store.get('drawings', [])) { const l = makeDrawing(d); if (l) { l.addTo(map); attach(l); } }
+  function addDrawing(d) { const l = makeDrawing(d); if (!l) return; if (!l._fm.hidden) l.addTo(map); attach(l); }
+  function importDrawings(list) { for (const d of list) addDrawing({...d, i: undefined}); saveDrawings(); }
+  for (const d of store.get('drawings', [])) addDrawing(d);
   map.on('pm:create', e => { e.layer.options.pmIgnore = false; if (L.PM.reInitLayer) L.PM.reInitLayer(e.layer); attach(e.layer); saveDrawings(); });
-  map.on('pm:remove', e => { drawn.delete(e.layer); saveDrawings(); });
+  map.on('pm:remove', e => { if (selShape === e.layer) { selShape = null; shapeMode = null; } drawn.delete(e.layer); saveDrawings(); });
   $('#clearDraw').onclick = e => {
     const b = e.currentTarget;
     if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Tap again to delete all'; setTimeout(() => { delete b.dataset.confirm; b.textContent = 'Delete all drawings'; }, 4000); return; }
-    drawn.forEach(l => l.remove()); drawn.clear(); saveDrawings(); delete b.dataset.confirm; b.textContent = 'Delete all drawings';
+    drawn.forEach(l => l.remove()); drawn.clear(); selShape = null; shapeMode = null; saveDrawings(); delete b.dataset.confirm; b.textContent = 'Delete all drawings';
   };
+
+  /* shapes list in the side panel */
+  const byId = id => { let hit = null; drawn.forEach(l => { if (meta(l).id === id) hit = l; }); return hit; };
+  function stopShapeMode() {
+    if (selShape && selShape.pm) { try { selShape.pm.disable(); } catch {} try { if (selShape.pm.disableLayerDrag) selShape.pm.disableLayerDrag(); } catch {} }
+    shapeMode = null;
+  }
+  function selectShape(l) {
+    stopShapeMode();
+    const prev = selShape; selShape = l === prev ? null : l;
+    if (prev) restyle(prev); if (selShape) restyle(selShape);
+    renderShapes();
+  }
+  function zoomTo(l) {
+    if (meta(l).hidden) return;
+    if (l.getBounds) map.fitBounds(l.getBounds(), {padding: [40, 40], maxZoom: 15}); else map.setView(l.getLatLng(), Math.max(map.getZoom(), 13));
+  }
+  function renderShapes() {
+    const ul = $('#shapeList'); if (!ul) return;
+    const items = [...drawn].sort((a, b) => meta(a).id - meta(b).id);
+    ul.innerHTML = items.map(l => {
+      const m = meta(l), sel = l === selShape, nm = esc(shapeName(l)), d = describe(l);
+      let edit = '';
+      if (sel) {
+        const circle = l instanceof L.Circle, c = circle ? l.getLatLng() : null, canEdit = !!l.pm && !m.hidden;
+        edit = `<div class="shape-edit">
+          <label>Name <input data-f="name" maxlength="60" value="${esc(m.name)}" placeholder="${esc(kind(l))} ${m.id}"></label>
+          ${circle ? `<div class="row2"><label>Radius (mi) <input data-f="radius" type="number" min="0.01" step="any" inputmode="decimal" value="${+(l.getRadius() / MILE).toFixed(3)}"></label>
+          <label>Center <input data-f="center" class="mono" value="${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}"></label></div>` : ''}
+          ${l.setStyle ? `<div class="swatches" role="group" aria-label="Color">${COLORS.map(col => `<button type="button" data-col="${col}" style="background:${col}" aria-pressed="${col === m.color}" aria-label="Color ${col}"></button>`).join('')}</div>` : ''}
+          <div class="tools">
+            <button type="button" class="tool ghost" data-act="zoom">Zoom to</button>
+            ${canEdit ? `<button type="button" class="tool ghost" data-act="reshape" aria-pressed="${shapeMode === 'reshape'}">${kind(l) === 'Note' ? 'Edit text' : 'Reshape'}</button>
+            <button type="button" class="tool ghost" data-act="move" aria-pressed="${shapeMode === 'move'}">Move</button>` : ''}
+          </div>
+          ${shapeMode === 'reshape' ? '<p class="hint">Drag the white handles on the map. Press Reshape again when done.</p>' : ''}
+          ${shapeMode === 'move' ? '<p class="hint">Drag the shape on the map. Press Move again when done.</p>' : ''}
+        </div>`;
+      }
+      return `<li class="${sel ? 'sel' : ''}${m.hidden ? ' off' : ''}" data-id="${m.id}">
+        <div class="shape-row">
+          <button type="button" class="shape-pick" data-act="select" aria-expanded="${sel}"><span class="dot" style="background:${l.setStyle ? m.color : 'var(--muted)'}"></span><span><b>${nm}</b>${d ? `<small>${esc(d)}</small>` : ''}</span></button>
+          <button type="button" data-act="toggle" aria-pressed="${m.hidden}">${m.hidden ? 'Show' : 'Hide'}</button>
+          <button type="button" data-act="del" aria-label="Delete ${nm}">Delete</button>
+        </div>${edit}</li>`;
+    }).join('');
+    $('#shapeEmpty').hidden = items.length > 0;
+  }
+  $('#shapeList').addEventListener('click', e => {
+    const li = e.target.closest('li[data-id]'); if (!li) return;
+    const l = byId(+li.dataset.id); if (!l) return;
+    const colBtn = e.target.closest('[data-col]');
+    if (colBtn) { meta(l).color = colBtn.dataset.col; restyle(l); saveDrawings(); return; }
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'select') { const was = selShape === l; selectShape(l); if (!was) zoomTo(l); }
+    else if (act === 'zoom') zoomTo(l);
+    else if (act === 'toggle') {
+      if (l === selShape) stopShapeMode();
+      const m = meta(l); m.hidden = !m.hidden;
+      if (m.hidden) l.remove(); else { l.addTo(map); restyle(l); label(l); }
+      saveDrawings();
+    }
+    else if (act === 'del') {
+      if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Tap again'; return; }
+      if (l === selShape) { stopShapeMode(); selShape = null; }
+      l.remove(); drawn.delete(l); saveDrawings();
+    }
+    else if (act === 'reshape' || act === 'move') {
+      const want = shapeMode === act ? null : act;
+      stopShapeMode(); setTool('inspect');
+      if (want === 'reshape') { try { l.pm.enable({allowSelfIntersection: true}); shapeMode = want; } catch (err) { console.warn(err); } }
+      if (want === 'move') { try { l.pm.enableLayerDrag(); shapeMode = want; } catch (err) { console.warn(err); } }
+      renderShapes();
+    }
+  });
+  $('#shapeList').addEventListener('change', e => {
+    const li = e.target.closest('li[data-id]'), f = e.target.dataset.f; if (!li || !f) return;
+    const l = byId(+li.dataset.id); if (!l) return;
+    if (f === 'name') meta(l).name = e.target.value.trim().slice(0, 60);
+    if (f === 'radius') { const mi = parseFloat(e.target.value); if (mi > 0) l.setRadius(mi * MILE); }
+    if (f === 'center') { const c = parseCoords(e.target.value); if (c) l.setLatLng(c); }
+    label(l); saveDrawings();
+  });
+  $('#shapeList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.f) { e.preventDefault(); e.target.blur(); } });
+  renderShapes();
+
   const pmBusy = () => !!(map.pm && (map.pm.globalDrawModeEnabled() || map.pm.globalEditModeEnabled() || map.pm.globalRemovalModeEnabled() || map.pm.globalDragModeEnabled()));
 
   /* tools: left rail + options bar */
@@ -374,6 +485,7 @@ function initMap() {
   function setTool(t) {
     const def = TOOLS[t]; if (!def) return;
     if (tool === 'measure' && t !== 'measure') finishMeasure();
+    if (t !== 'inspect' && shapeMode) { stopShapeMode(); renderShapes(); }
     stopGeoman();
     tool = t;
     let hint = def.hint;

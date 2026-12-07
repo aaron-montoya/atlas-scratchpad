@@ -168,3 +168,24 @@ mark{background:#ffd8bf;color:#000;border-radius:2px}
 /* shortlist pin labels */
 .leaflet-tooltip.short-label{background:#1b1b1b;color:#fff;border:0;font-weight:600;font-size:12px;padding:2px 7px;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .leaflet-tooltip.short-label::before{border-top-color:#1b1b1b}
+
+/* shapes list */
+.shapes{list-style:none;margin:0;padding:0}
+.shapes li{border-bottom:1px solid var(--line);font-size:14px}
+.shapes li.sel{background:var(--chip);border-radius:8px;border-bottom-color:transparent;margin:4px -8px;padding:0 8px}
+.shapes li.off .shape-pick{opacity:.55}
+.shape-row{display:flex;align-items:center;gap:4px}
+.shape-row button{border:0;background:none;color:var(--muted);cursor:pointer;min-height:44px;padding:0 6px}
+.shape-row .shape-pick{flex:1;display:flex;align-items:center;gap:10px;text-align:left;color:var(--ink);padding:6px 0}
+.shape-pick b{display:block;font-weight:600;overflow-wrap:anywhere}
+.shape-pick small{display:block;color:var(--muted)}
+.shape-pick .dot{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.shape-edit{padding:4px 0 12px;display:grid;gap:10px}
+.shape-edit label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.shape-edit input{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.shape-edit .row2{display:grid;grid-template-columns:110px 1fr;gap:8px}
+.shape-edit .tools{display:flex;flex-wrap:wrap;gap:6px}
+.shape-edit .tool{min-height:40px;padding:6px 12px}
+.swatches{display:flex;gap:8px}
+.swatches button{width:32px;height:32px;border-radius:50%;border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.swatches button[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
