@@ -87,7 +87,8 @@ function renderNotes() {
 function setStatus(id, st) { const el = $('#st-' + id); if (el) el.className = 'dot ' + st; }
 
 function initMap() {
-  map = L.map('mapCanvas', {zoomControl: true, worldCopyJump: true, preferCanvas: true}).setView(store.get('view', [45.0, -111.9]), store.get('zoom', 7));
+  if (L.PM) L.PM.setOptIn(true); // only our drawings are editable, never the data layers
+  map = L.map('mapCanvas', {zoomControl: true, worldCopyJump: true, preferCanvas: true, pmIgnore: false}).setView(store.get('view', [45.0, -111.9]), store.get('zoom', 7));
   map.on('moveend', () => { const c = map.getCenter(); store.set('view', [c.lat, c.lng]); store.set('zoom', map.getZoom()); });
   L.control.scale({imperial: true, metric: false}).addTo(map);
   // Don't fetch tiles mid-zoom; load once the map settles.
@@ -245,13 +246,17 @@ function initMap() {
     if (d) { const i = +d.dataset.del; if (d.dataset.confirm) { pins.splice(i, 1); savePins(); } else { d.dataset.confirm = '1'; d.textContent = 'Tap again'; } }
   });
   $('#pinExport').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(pins, null, 2)], {type: 'application/json'});
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'field-map-pins.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    const blob = new Blob([JSON.stringify({pins, drawings: store.get('drawings', [])}, null, 2)], {type: 'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'field-map-export.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   });
   $('#pinImport').addEventListener('change', e => {
     const f = e.target.files[0]; if (!f) return;
-    f.text().then(t => { const arr = JSON.parse(t); if (!Array.isArray(arr)) throw 0; pins = pins.concat(arr.filter(p => isFinite(p.lat) && isFinite(p.lng)).map(p => ({name: String(p.name || 'Pin'), note: String(p.note || ''), lat: +p.lat, lng: +p.lng}))); savePins(); })
-      .catch(() => { $('#toolHint').textContent = 'That file isn’t a pins export.'; });
+    f.text().then(t => {
+      const data = JSON.parse(t), inPins = Array.isArray(data) ? data : data.pins || [];
+      if (!Array.isArray(inPins)) throw 0;
+      pins = pins.concat(inPins.filter(p => isFinite(p.lat) && isFinite(p.lng)).map(p => ({name: String(p.name || 'Pin'), note: String(p.note || ''), lat: +p.lat, lng: +p.lng}))); savePins();
+      if (!Array.isArray(data) && Array.isArray(data.drawings)) importDrawings(data.drawings);
+    }).catch(() => { $('#toolHint').textContent = 'That file isn’t a Field Map export.'; });
     e.target.value = '';
   });
 
@@ -266,24 +271,116 @@ function initMap() {
   }
   drawPins();
 
+  /* drawings (Geoman): saved in this browser, labeled with their measurements */
+  const DRAW = {color: '#c2185b', weight: 3};
+  const drawn = new Set();
+  if (map.pm) map.pm.setGlobalOptions({pathOptions: DRAW, templineStyle: DRAW, hintlineStyle: {...DRAW, dashArray: '5 5'}});
+  function describe(l) {
+    if (l instanceof L.Circle) return `Radius ${fmtDist(l.getRadius())}`;
+    if (l instanceof L.Polygon) { const r = l.getLatLngs()[0]; return `${(geodesicArea(r) / 4046.856).toLocaleString(undefined, {maximumFractionDigits: 1})} acres · around ${fmtDist(pathLength([...r, r[0]]))}`; }
+    if (l instanceof L.Polyline) { const p = l.getLatLngs(); return fmtDist(pathLength(p)) + (p.length === 2 ? ` · ${bearing(p[0], p[1]).toFixed(1)}°` : ''); }
+    return null;
+  }
+  function label(l) { const d = describe(l); if (!d) return; if (l.getTooltip()) l.setTooltipContent(d); else l.bindTooltip(d, {permanent: true, direction: 'center', className: 'measure-label'}); }
+  function saveDrawings() {
+    const out = [];
+    drawn.forEach(l => {
+      if (l instanceof L.Circle) { const c = l.getLatLng(); out.push({t: 'circle', c: [c.lat, c.lng], r: l.getRadius()}); }
+      else if (l instanceof L.Polygon) out.push({t: 'poly', p: l.getLatLngs()[0].map(x => [x.lat, x.lng])});
+      else if (l instanceof L.Polyline) out.push({t: 'line', p: l.getLatLngs().map(x => [x.lat, x.lng])});
+      else if (l instanceof L.Marker && l.options.textMarker) { const c = l.getLatLng(); out.push({t: 'text', c: [c.lat, c.lng], text: l.pm && l.pm.getText ? l.pm.getText() : l.options.text || ''}); }
+      else if (l instanceof L.Marker) { const c = l.getLatLng(); out.push({t: 'marker', c: [c.lat, c.lng]}); }
+    });
+    store.set('drawings', out);
+  }
+  function attach(l) {
+    drawn.add(l); label(l);
+    l.on('pm:edit pm:dragend pm:textchange pm:rotateend', () => { label(l); saveDrawings(); });
+  }
+  function makeDrawing(d) {
+    const o = {...DRAW, pmIgnore: false};
+    if (d.t === 'circle') return L.circle(d.c, {...o, radius: +d.r});
+    if (d.t === 'poly') return L.polygon(d.p, o);
+    if (d.t === 'line') return L.polyline(d.p, o);
+    if (d.t === 'text') return L.marker(d.c, {pmIgnore: false, textMarker: true, text: String(d.text || '')});
+    if (d.t === 'marker') return L.marker(d.c, {pmIgnore: false});
+    return null;
+  }
+  function importDrawings(list) { for (const d of list) { const l = makeDrawing(d); if (l) { l.addTo(map); attach(l); } } saveDrawings(); }
+  for (const d of store.get('drawings', [])) { const l = makeDrawing(d); if (l) { l.addTo(map); attach(l); } }
+  map.on('pm:create', e => { e.layer.options.pmIgnore = false; if (L.PM.reInitLayer) L.PM.reInitLayer(e.layer); attach(e.layer); saveDrawings(); });
+  map.on('pm:remove', e => { drawn.delete(e.layer); saveDrawings(); });
+  $('#clearDraw').onclick = e => {
+    const b = e.currentTarget;
+    if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Tap again to delete all'; setTimeout(() => { delete b.dataset.confirm; b.textContent = 'Delete all drawings'; }, 4000); return; }
+    drawn.forEach(l => l.remove()); drawn.clear(); saveDrawings(); delete b.dataset.confirm; b.textContent = 'Delete all drawings';
+  };
+  let drawOn = false;
+  function setDraw(on) {
+    drawOn = on && !!map.pm; $('#toolDraw').setAttribute('aria-pressed', String(drawOn));
+    if (!map.pm) { $('#toolHint').textContent = 'The drawing tools didn’t load. Check your connection and reload.'; return; }
+    if (drawOn) map.pm.addControls({position: 'topleft', drawMarker: false, drawCircleMarker: false, drawPolyline: true, drawRectangle: true, drawPolygon: true, drawCircle: true, drawText: true, editMode: true, dragMode: true, cutPolygon: false, removalMode: true, rotateMode: false});
+    else { map.pm.disableDraw(); map.pm.disableGlobalEditMode(); map.pm.disableGlobalDragMode(); map.pm.disableGlobalRemovalMode(); map.pm.removeControls(); }
+  }
+  const pmBusy = () => !!(map.pm && (map.pm.globalDrawModeEnabled() || map.pm.globalEditModeEnabled() || map.pm.globalRemovalModeEnabled() || map.pm.globalDragModeEnabled()));
+
   /* tools */
   let tool = 'elev';
-  const mileRings = L.layerGroup().addTo(map);
-  const hints = {elev: 'Tap the map to read elevation.', mile: 'Tap where you’d park to draw a 1-mile ring.', pin: 'Tap the map where the pin goes.'};
+  const mileRings = L.layerGroup().addTo(map), measures = L.layerGroup().addTo(map);
+  const hints = {
+    elev: 'Tap the map to read elevation.',
+    measure: 'Tap points to measure. Each tap adds a leg; tap “Finish” to start a new measurement.',
+    bearing: 'Set a bearing and length, then tap the start point. The line is saved with your drawings.',
+    mile: 'Tap where you’d park to draw a 1-mile ring.',
+    pin: 'Tap the map where the pin goes.'
+  };
+  let mPts = [], mLine = null, mMarks = [];
+  function finishMeasure() { mPts = []; mLine = null; mMarks = []; $('#measureDone').hidden = true; }
   function setTool(t) {
+    if (tool === 'measure' && t !== 'measure') finishMeasure();
     tool = t;
-    for (const [id, k] of [['#toolElev', 'elev'], ['#toolMile', 'mile'], ['#toolPin', 'pin']]) $(id).setAttribute('aria-pressed', String(k === t));
+    for (const [id, k] of [['#toolElev', 'elev'], ['#toolMeasure', 'measure'], ['#toolBearing', 'bearing'], ['#toolMile', 'mile'], ['#toolPin', 'pin']]) $(id).setAttribute('aria-pressed', String(k === t));
     $('#toolHint').textContent = hints[t];
+    $('#bearingBox').hidden = t !== 'bearing';
     map.getContainer().style.cursor = t === 'elev' ? '' : 'crosshair';
+    if (t === 'measure') map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
   }
   $('#toolElev').onclick = () => setTool('elev');
+  $('#toolMeasure').onclick = () => setTool('measure');
+  $('#toolBearing').onclick = () => setTool('bearing');
+  $('#toolDraw').onclick = () => setDraw(!drawOn);
   $('#toolMile').onclick = () => setTool('mile');
   $('#toolPin').onclick = () => setTool('pin');
-  $('#clearMile').onclick = () => mileRings.clearLayers();
+  $('#measureDone').onclick = finishMeasure;
+  $('#clearMile').onclick = () => { mileRings.clearLayers(); measures.clearLayers(); finishMeasure(); $('#measureOut').hidden = true; };
+
+  function addMeasurePoint(ll) {
+    mPts.push(ll);
+    mMarks.push(L.circleMarker(ll, {radius: 4, color: '#c2185b', weight: 2, fillColor: '#fff', fillOpacity: 1}).addTo(measures));
+    if (!mLine) mLine = L.polyline(mPts, {color: '#c2185b', weight: 3, dashArray: '6 6'}).addTo(measures); else mLine.setLatLngs(mPts);
+    const total = pathLength(mPts), n = mPts.length;
+    let txt = `Total ${fmtDist(total)}`;
+    if (n > 1) {
+      const leg = map.distance(mPts[n - 2], mPts[n - 1]), brg = bearing(mPts[n - 2], mPts[n - 1]);
+      txt += ` · last leg ${fmtDist(leg)} at ${brg.toFixed(1)}°`;
+      if (n > 2) txt += ` · straight line start→end ${fmtDist(map.distance(mPts[0], mPts[n - 1]))}`;
+      mMarks[n - 1].bindTooltip(fmtDist(total), {permanent: true, direction: 'right', offset: [6, 0], className: 'measure-label'});
+    }
+    $('#measureOut').textContent = n > 1 ? txt : 'Tap the next point.';
+    $('#measureOut').hidden = false; $('#measureDone').hidden = n < 2;
+  }
 
   let pending = null;
   map.on('click', e => {
     const ll = e.latlng;
+    if (pmBusy()) return;
+    if (tool === 'measure') { addMeasurePoint(ll); return; }
+    if (tool === 'bearing') {
+      const deg = +$('#brgDeg').value, mi = +$('#brgDist').value;
+      if (!isFinite(deg) || !(mi > 0)) { $('#toolHint').textContent = 'Enter a bearing (0–360) and a length in miles first.'; return; }
+      const l = L.polyline([ll, destination(ll, deg, mi * MILE)], {...DRAW, pmIgnore: false}).addTo(map);
+      attach(l); saveDrawings(); return;
+    }
     if (tool === 'mile') {
       L.circle(ll, {radius: MILE, color: '#ff6a13', weight: 2, fillOpacity: .08}).addTo(mileRings);
       L.circleMarker(ll, {radius: 4, color: '#ff6a13', fillOpacity: 1}).bindPopup('Parking spot<br>Ring = 1 mile straight-line').addTo(mileRings);
@@ -330,6 +427,26 @@ function initMap() {
   if (window.matchMedia('(max-width:700px)').matches) { $('#panel').classList.add('closed'); $('#panelToggle').setAttribute('aria-expanded', 'false'); }
 }
 
+
+/* distance helpers */
+function fmtDist(m) { const mi = m / 1609.344, ft = Math.round(m * 3.28084); return mi < 0.1 ? `${ft.toLocaleString()} ft` : `${mi.toFixed(2)} mi (${ft.toLocaleString()} ft)`; }
+function pathLength(pts) { let d = 0; for (let i = 1; i < pts.length; i++) d += L.latLng(pts[i - 1]).distanceTo(pts[i]); return d; }
+function bearing(a, b) {
+  const r = Math.PI / 180, p1 = a.lat * r, p2 = b.lat * r, dl = (b.lng - a.lng) * r;
+  const y = Math.sin(dl) * Math.cos(p2), x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+function destination(ll, brg, dist) {
+  const R = 6371008.8, r = Math.PI / 180, d = dist / R, t = brg * r, p1 = ll.lat * r, l1 = ll.lng * r;
+  const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(t));
+  const l2 = l1 + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+  return L.latLng(p2 / r, ((l2 / r + 540) % 360) - 180);
+}
+function geodesicArea(pts) {
+  const R = 6378137, r = Math.PI / 180; let area = 0;
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += (b.lng - a.lng) * r * (2 + Math.sin(a.lat * r) + Math.sin(b.lat * r)); }
+  return Math.abs(area * R * R / 2);
+}
 
 /* reads "45.87066 -113.22433", "45.87066, -113.22433", "45.87066N 113.22433W" or degrees-minutes-seconds */
 function parseCoords(s) {

@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.19.3/dist/leaflet-geoman.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -72,11 +73,24 @@
         <h2>Tools</h2>
         <div class="tools">
           <button class="tool" id="toolElev" aria-pressed="true">Elevation on tap</button>
-          <button class="tool" id="toolMile" aria-pressed="false">1-mile ring from parking</button>
+          <button class="tool" id="toolMeasure" aria-pressed="false">Measure distance</button>
+          <button class="tool" id="toolBearing" aria-pressed="false">Bearing line</button>
+          <button class="tool" id="toolDraw" aria-pressed="false">Draw shapes</button>
+          <button class="tool" id="toolMile" aria-pressed="false">1-mile ring</button>
           <button class="tool" id="toolPin" aria-pressed="false">Add a pin</button>
-          <button class="tool ghost" id="clearMile">Clear rings</button>
+        </div>
+        <div class="bearing" id="bearingBox" hidden>
+          <label>Bearing (°) <input type="number" id="brgDeg" value="20" min="0" max="360" step="0.1" inputmode="decimal"></label>
+          <label>Length (mi) <input type="number" id="brgDist" value="1" min="0.01" step="0.01" inputmode="decimal"></label>
         </div>
         <p class="hint" id="toolHint">Tap the map to read elevation.</p>
+        <p class="measure-out" id="measureOut" hidden></p>
+        <div class="tools">
+          <button class="tool ghost" id="measureDone" hidden>Finish this measurement</button>
+          <button class="tool ghost" id="clearMile">Clear rings &amp; measurements</button>
+          <button class="tool ghost" id="clearDraw">Delete all drawings</button>
+        </div>
+        <p class="hint">Bearings are from true north. A compass reads magnetic north, which in southwest Montana is roughly 11–12° east of true, so a compass bearing of 20° is about 31–32° true. Check NOAA's declination calculator for the exact value.</p>
 
         <h2>Base map</h2>
         <div class="seg" id="baseSeg">
@@ -87,10 +101,10 @@
 
         <h2>My pins</h2>
         <ul class="pins" id="pinList"></ul>
-        <p class="hint" id="pinEmpty">No pins yet. They save in this browser only.</p>
+        <p class="hint" id="pinEmpty">No pins yet. Pins and drawings save in this browser only; export them to move devices.</p>
         <div class="tools">
-          <button class="tool ghost" id="pinExport">Export pins</button>
-          <label class="tool ghost file">Import pins<input type="file" id="pinImport" accept="application/json"></label>
+          <button class="tool ghost" id="pinExport">Export pins &amp; drawings</button>
+          <label class="tool ghost file">Import<input type="file" id="pinImport" accept="application/json"></label>
         </div>
         <p class="hint">Cross-check land status in onX or Gaia before you go; Justin recommends both.</p>
       </div>
@@ -129,6 +143,7 @@
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.19.3/dist/leaflet-geoman.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <script src="data.js"></script>
 <script src="places.js"></script>

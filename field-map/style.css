@@ -115,3 +115,11 @@ mark{background:#ffd8bf;color:#000;border-radius:2px}
 .places h3{font-size:15px;margin:0 0 4px}
 .places p{margin:0;font-size:14px;color:var(--muted)}
 .empty{color:var(--muted);padding:24px 0}
+
+/* measuring and drawing */
+.bearing{display:flex;gap:10px;margin-top:10px}
+.bearing label{flex:1;display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.bearing input{min-height:44px;padding:8px 10px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.measure-out{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--chip);font-size:14px;font-weight:600}
+.measure-label{background:rgba(255,255,255,.94);border:1px solid #c2185b;color:#111;font-weight:600;font-size:12px;padding:2px 6px;border-radius:6px;box-shadow:none;white-space:nowrap}
+.measure-label::before{display:none}
