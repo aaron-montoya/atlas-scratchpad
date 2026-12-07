@@ -26,6 +26,11 @@
   <!-- MAP VIEW -->
   <section id="view-map" class="view">
     <div id="mapCanvas" aria-label="Map"></div>
+    <form class="coordbar" id="coordForm" autocomplete="off">
+      <input id="coordIn" placeholder="Coordinates, e.g. 45.87066 -113.22433" aria-label="Coordinates to pin" enterkeyhint="go">
+      <button class="tool" type="submit">Pin</button>
+    </form>
+    <p class="coordmsg" id="coordMsg" role="status" hidden></p>
     <aside class="panel" id="panel">
       <button class="panel-toggle" id="panelToggle" aria-expanded="true">Layers &amp; tools</button>
       <div class="panel-body">

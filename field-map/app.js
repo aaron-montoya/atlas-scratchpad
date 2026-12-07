@@ -306,11 +306,54 @@ function initMap() {
   });
   $('#pinCancel').onclick = () => { pending = null; $('#pinForm').hidden = true; };
 
+  /* type coordinates -> drop a pin */
+  let tempMark = null;
+  const clearTemp = () => { if (tempMark) { tempMark.remove(); tempMark = null; } };
+  $('#pinForm').addEventListener('submit', clearTemp);
+  $('#pinCancel').addEventListener('click', clearTemp);
+  $('#coordForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const ll = parseCoords($('#coordIn').value), msg = $('#coordMsg');
+    if (!ll) { msg.textContent = 'Couldn’t read that. Try 45.87066 -113.22433 or 45°52\'14"N 113°13\'28"W.'; msg.hidden = false; return; }
+    msg.hidden = true;
+    map.setView(ll, Math.max(map.getZoom(), 14));
+    clearTemp();
+    tempMark = L.circleMarker(ll, {radius: 9, color: '#ff6a13', weight: 3, fillColor: '#fff', fillOpacity: .9}).addTo(map);
+    pending = L.latLng(ll);
+    $('#pinCoords').textContent = `${ll[0].toFixed(5)}, ${ll[1].toFixed(5)}`;
+    $('#pinName').value = `${ll[0].toFixed(5)}, ${ll[1].toFixed(5)}`; $('#pinNote').value = '';
+    $('#pinForm').hidden = false; $('#pinName').focus(); $('#pinName').select();
+  });
+
   /* panel collapse (phones) */
   $('#panelToggle').onclick = () => { const p = $('#panel'); p.classList.toggle('closed'); $('#panelToggle').setAttribute('aria-expanded', String(!p.classList.contains('closed'))); };
   if (window.matchMedia('(max-width:700px)').matches) { $('#panel').classList.add('closed'); $('#panelToggle').setAttribute('aria-expanded', 'false'); }
 }
 
+
+/* reads "45.87066 -113.22433", "45.87066, -113.22433", "45.87066N 113.22433W" or degrees-minutes-seconds */
+function parseCoords(s) {
+  s = String(s || '').trim(); if (!s) return null;
+  const hemis = (s.match(/[NSEW]/gi) || []).map(h => h.toUpperCase());
+  let lat, lng;
+  if (/[°'′"″]/.test(s)) {
+    const parts = [...s.matchAll(/(-?\d+(?:\.\d+)?)\s*°\s*(?:(\d+(?:\.\d+)?)\s*['′]\s*)?(?:(\d+(?:\.\d+)?)\s*["″]\s*)?([NSEW])?/gi)];
+    if (parts.length < 2) return null;
+    const val = p => { const d = +p[1]; const v = Math.abs(d) + (+p[2] || 0) / 60 + (+p[3] || 0) / 3600; return (d < 0 || /[SW]/i.test(p[4] || '')) ? -v : v; };
+    [lat, lng] = [val(parts[0]), val(parts[1])];
+    if (/[EW]/i.test(parts[0][4] || '') && /[NS]/i.test(parts[1][4] || '')) [lat, lng] = [lng, lat];
+  } else {
+    const nums = s.match(/-?\d+(?:\.\d+)?/g); if (!nums || nums.length < 2) return null;
+    lat = +nums[0]; lng = +nums[1];
+    if (hemis[0] === 'S') lat = -Math.abs(lat);
+    if (hemis[1] === 'W' || hemis[0] === 'W') lng = -Math.abs(lng);
+    if (Math.abs(lat) > 90 && Math.abs(lng) <= 90) [lat, lng] = [lng, lat];
+  }
+  // This map covers the American West: a positive longitude without an "E" almost certainly means west.
+  if (lng > 60 && !hemis.includes('E')) lng = -lng;
+  if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return [lat, lng];
+}
 
 /* elevation worker: fetches Terrarium tiles, keeps decoded heights, returns the black-out mask as an ImageBitmap */
 function makeElevWorker() {

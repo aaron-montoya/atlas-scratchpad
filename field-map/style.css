@@ -59,6 +59,10 @@ button,input,textarea{font:inherit;color:inherit}
 .pinform label{display:block;font-size:13px;font-weight:600;margin-top:8px}
 .pinform input,.pinform textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
 .pinform .row{display:flex;gap:8px;margin-top:12px}
+.coordbar{position:absolute;z-index:1090;top:12px;left:56px;display:flex;gap:6px;width:min(400px,calc(100% - 430px))}
+.coordbar input{flex:1;min-height:44px;padding:8px 12px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.coordbar .tool{box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.coordmsg{position:absolute;z-index:1090;top:62px;left:56px;margin:0;max-width:min(400px,calc(100% - 68px));padding:8px 12px;border-radius:8px;background:var(--panel);border:1px solid var(--line);font-size:14px}
 .leaflet-container{font:14px/1.45 "Public Sans",system-ui,sans-serif}
 .leaflet-popup-content{margin:12px 14px}
 .leaflet-popup-content b{display:block;margin-bottom:2px}
@@ -71,7 +75,8 @@ button,input,textarea{font:inherit;color:inherit}
   .panel-toggle{display:block;min-height:48px;border:0;border-bottom:1px solid var(--line);background:var(--panel);font-weight:700;cursor:pointer}
   .panel-toggle::after{content:" ▾"}
   .panel.closed .panel-toggle::after{content:" ▴"}
-  .pinform{bottom:auto;top:12px}
+  .pinform{top:auto;bottom:60px}
+  .coordbar{width:calc(100% - 68px)}
 }
 
 /* long pages */
