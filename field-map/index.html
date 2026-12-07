@@ -45,6 +45,7 @@
       <button type="button" data-tool="erase" aria-label="Erase shapes" title="Erase shapes (X)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h12"/><path d="M4.5 15.5l9-10 6 5.5-8.5 9H8z"/><path d="M9 11l5.5 5"/></svg></button>
     </nav>
     <div id="mapCanvas" aria-label="Map"></div>
+    <div class="topstack">
     <div class="optbar" id="optbar">
       <strong class="ttl" id="optTitle">Inspect</strong>
       <div class="grp" data-show="bearing" hidden>
@@ -59,6 +60,12 @@
       <div class="grp" data-show="ring" hidden><button class="tool ghost" type="button" id="clearRings">Clear rings</button></div>
       <div class="grp" data-show="line polygon rect circle text edit move erase bearing" hidden><button class="tool ghost" type="button" id="clearDraw">Delete all drawings</button></div>
       <p class="hint" id="toolHint">Tap the map to read elevation.</p>
+    </div>
+      <div class="basebar" id="baseSeg" role="group" aria-label="Base map">
+        <button type="button" data-base="topo" aria-pressed="true" aria-label="USGS topo" data-label="USGS topo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18c3-4 6-4 9-1s6 3 9-1"/><path d="M5 12c2.5-3 5-3 7.5-.5S17.5 14 19 11"/><path d="M8 6.5c1.5-1.5 3-1.5 4.5 0s3 1.5 4 0"/></svg></button>
+        <button type="button" data-base="sat" aria-pressed="false" aria-label="Satellite" data-label="Satellite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 8.5l6 6"/><rect x="8" y="10" width="6" height="4" rx="1" transform="rotate(45 11 12)"/><path d="M4 7l3-3 3 3-3 3zM14 17l3-3 3 3-3 3z"/><path d="M16 4a4 4 0 0 1 4 4"/></svg></button>
+        <button type="button" data-base="otm" aria-pressed="false" aria-label="OpenTopoMap" data-label="OpenTopoMap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19l6-10 4 6 3-4 5 8z"/><path d="M7.6 11.4l1.4 1.1 1.3-1.3"/></svg></button>
+      </div>
     </div>
     <form class="coordbar" id="coordForm" autocomplete="off">
       <input id="coordIn" placeholder="Coordinates, e.g. 45.87066 -113.22433" aria-label="Coordinates to pin" enterkeyhint="go">
@@ -101,13 +108,6 @@
           <p class="hint">Small towns and spots his map labels even though it skips bigger cities: Polaris, Dillon, Cody and others. Everything else on his map is a capital, a state high point or a park.</p>
           <label><input type="checkbox" id="lyr-cands" checked> Candidate spots (approx.)</label>
           <label><input type="checkbox" id="lyr-pins" checked> My pins</label>
-        </div>
-
-        <h2>Base map</h2>
-        <div class="seg" id="baseSeg">
-          <button data-base="topo" aria-pressed="true">USGS topo</button>
-          <button data-base="sat" aria-pressed="false">Satellite</button>
-          <button data-base="otm" aria-pressed="false">OpenTopo</button>
         </div>
 
         <h2>My pins</h2>

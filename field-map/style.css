@@ -46,9 +46,6 @@ button,input,textarea{font:inherit;color:inherit}
 .tool.ghost{border-color:var(--line)}
 .tool.file{display:inline-flex;align-items:center;position:relative}
 .tool.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.seg button{flex:1;min-height:44px;border:0;background:var(--bg);cursor:pointer;font-size:14px}
-.seg button[aria-pressed=true]{background:var(--solid);color:#fff;font-weight:600}
 .pins{list-style:none;margin:0;padding:0}
 .pins li{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .pins li div{flex:1}
@@ -126,7 +123,9 @@ mark{background:#ffd8bf;color:#000;border-radius:2px}
 .rail button[aria-pressed=true]{background:var(--solid);color:#fff}
 .rail svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .rail hr{flex:none;width:28px;border:0;border-top:1px solid var(--line);margin:6px 0}
-.optbar{position:absolute;z-index:1100;top:10px;left:64px;right:364px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.15)}
+.topstack{position:absolute;z-index:1100;top:10px;left:64px;right:364px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+.topstack>*{pointer-events:auto}
+.optbar{align-self:stretch;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.15)}
 .optbar .ttl{font-size:15px;white-space:nowrap}
 .optbar .hint{margin:0;flex:1 1 200px}
 .optbar .grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -143,10 +142,20 @@ mark{background:#ffd8bf;color:#000;border-radius:2px}
   #mapCanvas{inset:0 0 0 48px}
   .rail{width:48px;padding:4px 0}
   .rail button{width:40px;height:40px}
-  .optbar{top:8px;bottom:auto;left:56px;right:8px;padding:6px 8px;gap:6px 8px}
+  .topstack{top:8px;left:56px;right:8px}
+  .optbar{padding:6px 8px;gap:6px 8px}
   .optbar .hint{font-size:12px}
   .coordbar{right:8px;left:56px;width:auto;bottom:58px;padding:6px}
   .coordmsg{right:8px;left:56px;width:auto;bottom:112px}
   .panel{left:48px}
   .leaflet-bottom.leaflet-left{left:48px;bottom:106px}
 }
+
+/* base map switcher: icon buttons under the options bar, names on hover */
+.basebar{display:flex;gap:2px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.15)}
+.basebar button{position:relative;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:7px;background:none;color:var(--ink);cursor:pointer}
+.basebar button:hover{background:var(--chip)}
+.basebar button[aria-pressed=true]{background:var(--solid);color:#fff}
+.basebar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.basebar button::after{content:attr(data-label);position:absolute;top:calc(100% + 6px);right:0;padding:4px 8px;border-radius:6px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
+.basebar button:hover::after,.basebar button:focus-visible::after{opacity:1}
