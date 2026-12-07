@@ -59,12 +59,12 @@
       <div class="grp" data-show="ring" hidden><button class="tool ghost" type="button" id="clearRings">Clear rings</button></div>
       <div class="grp" data-show="line polygon rect circle text edit move erase bearing" hidden><button class="tool ghost" type="button" id="clearDraw">Delete all drawings</button></div>
       <p class="hint" id="toolHint">Tap the map to read elevation.</p>
-      <form class="coordbar" id="coordForm" autocomplete="off">
-        <input id="coordIn" placeholder="Go to coordinates, e.g. 45.87066 -113.22433" aria-label="Coordinates to pin" enterkeyhint="go">
-        <button class="tool" type="submit">Pin</button>
-      </form>
-      <p class="coordmsg" id="coordMsg" role="status" hidden></p>
     </div>
+    <form class="coordbar" id="coordForm" autocomplete="off">
+      <input id="coordIn" placeholder="Coordinates, e.g. 45.87066 -113.22433" aria-label="Coordinates to pin" enterkeyhint="go">
+      <button class="tool" type="submit">Pin</button>
+    </form>
+    <p class="coordmsg" id="coordMsg" role="status" hidden></p>
     <aside class="panel" id="panel">
       <button class="panel-toggle" id="panelToggle" aria-expanded="true">Layers</button>
       <div class="panel-body">
