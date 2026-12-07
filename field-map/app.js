@@ -87,14 +87,16 @@ function renderNotes() {
 function setStatus(id, st) { const el = $('#st-' + id); if (el) el.className = 'dot ' + st; }
 
 function initMap() {
-  map = L.map('mapCanvas', {zoomControl: true, worldCopyJump: true}).setView(store.get('view', [45.0, -111.9]), store.get('zoom', 7));
+  map = L.map('mapCanvas', {zoomControl: true, worldCopyJump: true, preferCanvas: true}).setView(store.get('view', [45.0, -111.9]), store.get('zoom', 7));
   map.on('moveend', () => { const c = map.getCenter(); store.set('view', [c.lat, c.lng]); store.set('zoom', map.getZoom()); });
   L.control.scale({imperial: true, metric: false}).addTo(map);
+  // Don't fetch tiles mid-zoom; load once the map settles.
+  const calm = {updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 2};
 
   const bases = {
-    topo: L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}', {maxZoom: 18, maxNativeZoom: 16, attribution: 'USGS The National Map'}),
-    sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics'}),
-    otm: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {maxZoom: 17, subdomains: 'abc', attribution: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)'})
+    topo: L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}', {maxZoom: 18, maxNativeZoom: 16, attribution: 'USGS The National Map', ...calm}),
+    sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics', ...calm}),
+    otm: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {maxZoom: 17, subdomains: 'abc', attribution: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)', ...calm})
   };
   let base = store.get('base', 'topo'); if (!bases[base]) base = 'topo';
   bases[base].addTo(map);
@@ -109,16 +111,33 @@ function initMap() {
   map.createPane('areas').style.zIndex = 350;
 
   /* public land (BLM Surface Management Agency) */
-  const land = L.tileLayer('https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_Cached_without_PriUnk/MapServer/tile/{z}/{y}/{x}', {pane: 'land', maxZoom: 18, maxNativeZoom: 14, opacity: +$('#op-land').value, attribution: 'BLM Surface Management Agency'});
+  const land = L.tileLayer('https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_Cached_without_PriUnk/MapServer/tile/{z}/{y}/{x}', {pane: 'land', maxZoom: 18, maxNativeZoom: 14, opacity: +$('#op-land').value, attribution: 'BLM Surface Management Agency', ...calm});
   watchTiles(land, 'land');
   $('#op-land').addEventListener('input', e => land.setOpacity(+e.target.value));
 
   /* elevation black-out from AWS Terrarium tiles */
   let thrFt = store.get('thr', 11000);
   $('#elevThr').value = thrFt; $('#elevLabel').textContent = thrFt.toLocaleString();
+  // Decoding runs in a Web Worker so zooming and panning stay smooth.
+  const worker = makeElevWorker();
+  const jobs = new Map(); let jobId = 0;
+  if (worker) worker.onmessage = e => {
+    const j = jobs.get(e.data.id); if (!j) return; jobs.delete(e.data.id);
+    if (e.data.bitmap) {
+      const ctx = j.tile.getContext('2d'); ctx.clearRect(0, 0, 256, 256); ctx.drawImage(e.data.bitmap, 0, 0); e.data.bitmap.close();
+      if (j.done) j.done(null, j.tile);
+    } else if (j.done) j.done(new Error('elevation tile failed'), j.tile);
+  };
+  function request(tile, c, done) {
+    const nz = Math.min(c.z, 14), dz = c.z - nz, px = c.x >> dz, py = c.y >> dz;
+    const id = ++jobId; jobs.set(id, {tile, done});
+    worker.postMessage({id, nz, px, py, dz, ox: c.x - (px << dz), oy: c.y - (py << dz), thr: thrFt / FT});
+  }
   const ElevLayer = L.GridLayer.extend({
     createTile(c, done) {
-      const tile = document.createElement('canvas'); tile.width = tile.height = 256;
+      const tile = document.createElement('canvas'); tile.width = tile.height = 256; tile._c = c;
+      if (worker) { request(tile, c, done); return tile; }
+      // Fallback for browsers without OffscreenCanvas: decode on the main thread.
       const nz = Math.min(c.z, 14), dz = c.z - nz, px = c.x >> dz, py = c.y >> dz, sub = 256 >> dz;
       const img = new Image(); img.crossOrigin = 'anonymous';
       img.onload = () => {
@@ -142,11 +161,13 @@ function initMap() {
     }
     tile.getContext('2d').putImageData(out, 0, 0);
   }
-  const elev = new ElevLayer({pane: 'elev', maxZoom: 18, attribution: 'Terrain Tiles on AWS (Mapzen)'});
+  const elev = new ElevLayer({pane: 'elev', maxZoom: 18, attribution: 'Terrain Tiles on AWS (Mapzen)', ...calm});
   watchTiles(elev, 'elev');
+  let thrTimer;
   $('#elevThr').addEventListener('input', e => {
     thrFt = +e.target.value; $('#elevLabel').textContent = thrFt.toLocaleString(); store.set('thr', thrFt);
-    for (const k in elev._tiles) paintElev(elev._tiles[k].el);
+    clearTimeout(thrTimer);
+    thrTimer = setTimeout(() => { for (const k in elev._tiles) { const t = elev._tiles[k].el; if (worker) request(t, t._c, null); else paintElev(t); } }, 120);
   });
 
   /* ruled-out states */
@@ -167,7 +188,7 @@ function initMap() {
   let npsLoaded = false;
   function loadNps() {
     if (npsLoaded) return; npsLoaded = true; setStatus('nps', 'load');
-    const q = new URLSearchParams({where: '1=1', geometry: '-125,31,-100,49.5', geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: '*', outSR: '4326', f: 'geojson', geometryPrecision: '5', maxAllowableOffset: '0.002'});
+    const q = new URLSearchParams({where: '1=1', geometry: '-117.5,41,-103.5,49.5', geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: '*', outSR: '4326', f: 'geojson', geometryPrecision: '4', maxAllowableOffset: '0.006'});
     fetch('https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/2/query?' + q)
       .then(r => r.json()).then(gj => {
         if (!gj.features) throw new Error('no features');
@@ -283,6 +304,46 @@ function initMap() {
   if (window.matchMedia('(max-width:700px)').matches) { $('#panel').classList.add('closed'); $('#panelToggle').setAttribute('aria-expanded', 'false'); }
 }
 
+
+/* elevation worker: fetches Terrarium tiles, keeps decoded heights, returns the black-out mask as an ImageBitmap */
+function makeElevWorker() {
+  if (!(window.Worker && window.OffscreenCanvas && window.createImageBitmap)) return null;
+  const src = `
+    const cache = new Map();
+    function heights(nz, px, py) {
+      const key = nz + '/' + px + '/' + py;
+      let p = cache.get(key);
+      if (p) { cache.delete(key); cache.set(key, p); return p; }
+      p = fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/' + key + '.png')
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+        .then(b => createImageBitmap(b))
+        .then(bmp => {
+          const c = new OffscreenCanvas(256, 256), ctx = c.getContext('2d');
+          ctx.drawImage(bmp, 0, 0); bmp.close();
+          const d = ctx.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536);
+          for (let i = 0, j = 0; j < 65536; i += 4, j++) h[j] = d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768;
+          return h;
+        });
+      cache.set(key, p); p.catch(() => cache.delete(key));
+      while (cache.size > 120) cache.delete(cache.keys().next().value);
+      return p;
+    }
+    onmessage = async e => {
+      const {id, nz, px, py, dz, ox, oy, thr} = e.data;
+      try {
+        const h = await heights(nz, px, py), sub = 256 >> dz, out = new Uint8ClampedArray(262144);
+        for (let y = 0; y < 256; y++) {
+          const row = (oy * sub + Math.floor(y * sub / 256)) * 256;
+          for (let x = 0; x < 256; x++) {
+            if (h[row + ox * sub + Math.floor(x * sub / 256)] > thr) { const i = (y * 256 + x) * 4; out[i] = 12; out[i + 1] = 12; out[i + 2] = 12; out[i + 3] = 215; }
+          }
+        }
+        const bitmap = await createImageBitmap(new ImageData(out, 256, 256));
+        postMessage({id, bitmap}, [bitmap]);
+      } catch (err) { postMessage({id, err: String(err)}); }
+    };`;
+  try { return new Worker(URL.createObjectURL(new Blob([src], {type: 'text/javascript'}))); } catch { return null; }
+}
 
 /* shades everything farther than r metres from every point (the area outside all rings) */
 const RingMask = L.Layer.extend({
