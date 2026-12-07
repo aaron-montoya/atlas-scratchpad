@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="googlebot" content="noindex, nofollow">
+<title>Field Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#map">Field Map</a>
+  <nav class="tabs" aria-label="Views">
+    <a href="#map" data-view="map">Map</a>
+    <a href="#rules" data-view="rules">Rules</a>
+    <a href="#notes" data-view="notes">Notes</a>
+  </nav>
+</header>
+
+<main>
+  <!-- MAP VIEW -->
+  <section id="view-map" class="view">
+    <div id="mapCanvas" aria-label="Map"></div>
+    <aside class="panel" id="panel">
+      <button class="panel-toggle" id="panelToggle" aria-expanded="true">Layers &amp; tools</button>
+      <div class="panel-body">
+        <h2>Layers</h2>
+        <div class="layer" data-layer="land">
+          <label><input type="checkbox" id="lyr-land" checked> Public land by agency <span class="dot" id="st-land"></span></label>
+          <p class="hint">Official BLM Surface Management Agency map. Private land shows as plain basemap.</p>
+          <div class="legend">
+            <span><i style="background:#fee6a0"></i>BLM</span>
+            <span><i style="background:#cdebc5"></i>Forest Service</span>
+            <span><i style="background:#cab5db"></i>Park Service</span>
+            <span><i style="background:#a9d0f5"></i>State</span>
+          </div>
+          <label class="slider">Opacity <input type="range" id="op-land" min="0.1" max="1" step="0.05" value="0.55"></label>
+        </div>
+        <div class="layer" data-layer="elev">
+          <label><input type="checkbox" id="lyr-elev" checked> Black out above <span id="elevLabel">11,000</span> ft <span class="dot" id="st-elev"></span></label>
+          <p class="hint">“It’s not above 11,000 ft.” Built from free AWS terrain data; tap anywhere for the spot’s elevation.</p>
+          <label class="slider">Limit (ft) <input type="range" id="elevThr" min="6000" max="12000" step="100" value="11000"></label>
+        </div>
+        <div class="layer" data-layer="ruled">
+          <label><input type="checkbox" id="lyr-states" checked> Ruled-out states <span class="dot" id="st-states"></span></label>
+          <p class="hint">Colorado (treasure) and Oregon (treasure and every clue).</p>
+          <label><input type="checkbox" id="lyr-nps" checked> National Park Service units <span class="dot" id="st-nps"></span></label>
+          <p class="hint">Not officially ruled out (“I’m not going to say yes or no”), but the no-fee and dogs-allowed answers lean against them.</p>
+        </div>
+        <div class="layer" data-layer="rings">
+          <label><input type="checkbox" id="lyr-rings" checked> 75-mile rings <span class="dot ok"></span></label>
+          <p class="hint">Gray shading = more than 75 miles from every Fenn search spot named in the memoir. He confirmed the hide is within 75 miles of a place he searched, and he may have searched places the book doesn’t name. Spot locations are approximate.</p>
+        </div>
+        <div class="layer" data-layer="cands">
+          <label><input type="checkbox" id="lyr-cands" checked> Candidate spots (approx.)</label>
+          <label><input type="checkbox" id="lyr-pins" checked> My pins</label>
+        </div>
+
+        <h2>Tools</h2>
+        <div class="tools">
+          <button class="tool" id="toolElev" aria-pressed="true">Elevation on tap</button>
+          <button class="tool" id="toolMile" aria-pressed="false">1-mile ring from parking</button>
+          <button class="tool" id="toolPin" aria-pressed="false">Add a pin</button>
+          <button class="tool ghost" id="clearMile">Clear rings</button>
+        </div>
+        <p class="hint" id="toolHint">Tap the map to read elevation.</p>
+
+        <h2>Base map</h2>
+        <div class="seg" id="baseSeg">
+          <button data-base="topo" aria-pressed="true">USGS topo</button>
+          <button data-base="sat" aria-pressed="false">Satellite</button>
+          <button data-base="otm" aria-pressed="false">OpenTopo</button>
+        </div>
+
+        <h2>My pins</h2>
+        <ul class="pins" id="pinList"></ul>
+        <p class="hint" id="pinEmpty">No pins yet. They save in this browser only.</p>
+        <div class="tools">
+          <button class="tool ghost" id="pinExport">Export pins</button>
+          <label class="tool ghost file">Import pins<input type="file" id="pinImport" accept="application/json"></label>
+        </div>
+        <p class="hint">Cross-check land status in onX or Gaia before you go; Justin recommends both.</p>
+      </div>
+    </aside>
+    <form class="pinform" id="pinForm" hidden>
+      <h3>New pin</h3>
+      <p class="mono" id="pinCoords"></p>
+      <label>Name <input id="pinName" required maxlength="80"></label>
+      <label>Note <textarea id="pinNote" rows="3" maxlength="600"></textarea></label>
+      <div class="row"><button type="submit" class="tool">Save pin</button><button type="button" class="tool ghost" id="pinCancel">Cancel</button></div>
+    </form>
+  </section>
+
+  <!-- RULES VIEW -->
+  <section id="view-rules" class="view page" hidden>
+    <div class="wrap">
+      <h1>What Justin has ruled in and out</h1>
+      <p class="lede">Every constraint below quotes his own words, with where it came from. Cards marked “On the map” have a layer or tool on the Map tab.</p>
+      <div id="rulesList"></div>
+    </div>
+  </section>
+
+  <!-- NOTES VIEW -->
+  <section id="view-notes" class="view page" hidden>
+    <div class="wrap">
+      <h1>Notes</h1>
+      <div class="searchbar">
+        <input type="search" id="q" placeholder="Search every question and answer" aria-label="Search notes">
+        <span class="count" id="qCount"></span>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="jump" id="jump"></div>
+      <div id="notesList"></div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="data.js"></script>
+<script src="places.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

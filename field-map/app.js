@@ -1,0 +1,343 @@
+{
+'use strict';
+const D = window.FIELD_DATA, RULES = window.RULES, FENN = window.FENN_SPOTS, CANDS = window.CANDIDATES;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const FT = 3.28084, MILE = 1609.344;
+
+/* ---------- views ---------- */
+let map = null;
+function route() {
+  const v = ['map', 'rules', 'notes'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'map';
+  for (const id of ['map', 'rules', 'notes']) $('#view-' + id).hidden = id !== v;
+  document.querySelectorAll('.tabs a').forEach(a => { if (a.dataset.view === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (v === 'map') { if (!map) initMap(); else setTimeout(() => map.invalidateSize(), 0); }
+}
+window.addEventListener('hashchange', route);
+
+/* ---------- rules ---------- */
+function renderRules() {
+  $('#rulesList').innerHTML = RULES.map(g => `<section class="group"><h2>${esc(g.group)}</h2>${g.items.map(r => `
+    <div class="rule"><h3>${esc(r.title)}${r.map ? `<span class="badge">On the map: ${esc(r.map)}</span>` : ''}</h3>
+    ${r.quotes.map(([q, src]) => `<p class="quote">“${esc(q)}”<cite>${esc(src)}</cite></p>`).join('')}
+    ${r.note ? `<p class="note">${esc(r.note)}</p>` : ''}</div>`).join('')}</section>`).join('');
+}
+
+/* ---------- notes ---------- */
+const TOPICS = [
+  ['Bride & gates', /bride|gate|her face|foot of three|twenty degree/i],
+  ['The Hole & stanza 2', /\bhole\b|cast your pole|silent flight|walk near|stanza 2|round the bend/i],
+  ['Ursa & realm', /ursa|realm|north star|polaris/i],
+  ['Checkpoint', /checkpoint/i],
+  ['Distance & access', /mile|hike|vehicle|access|car\b|walk|trail|rope|dog|snow|winter|fee|pay|wet|snorkel|water crossing/i],
+  ['Land, states, elevation', /state|colorado|oregon|national park|11,000|elevation|blm|public land|border|75 mile/i],
+  ['Book, photos & series', /book|memoir|photo|series|netflix|gold (&|and) greed|chapter|story|dedication|cover|tucker poem|scene/i],
+  ['Treasure & container', /treasure weigh|container|coin|gold|box|buried|steward|60 pounds|items/i],
+  ['Cipher & tech clue', /cipher|tech|layerv|code|frequency/i],
+  ['Family & Fenn', /brandon|brother|dad|father|grandpa|family|fenn|forrest/i]
+];
+let topic = null;
+function itemText(it) { return it.q + '\n' + it.a.join('\n'); }
+function renderNotesShell() {
+  $('#chips').innerHTML = TOPICS.map(([t], i) => `<button type="button" data-i="${i}" aria-pressed="false">${esc(t)}</button>`).join('');
+  $('#chips').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const i = +b.dataset.i; topic = topic === i ? null : i;
+    document.querySelectorAll('#chips button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.i === topic)));
+    renderNotes();
+  });
+  const ids = [['poem', 'Poem'], ...D.sections.map(s => [s.id, s.title]), ['posts', 'Website posts'], ['places', 'Places in the memoir']];
+  $('#jump').innerHTML = ids.map(([id, t]) => `<a href="#notes" data-jump="${id}">${esc(t)}</a>`).join('');
+  $('#jump').addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); document.getElementById('n-' + a.dataset.jump)?.scrollIntoView({behavior: 'smooth'}); });
+  let t; $('#q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(renderNotes, 120); });
+}
+function mdLinks(text, re) {
+  let out = '', last = 0; const rx = /\[([^\]]+)\]\((https?:[^)\s]+)\)/g; let m;
+  while ((m = rx.exec(text))) { out += hl(text.slice(last, m.index), re) + `<a href="${esc(m[2])}" rel="noopener">${hl(m[1], re)}</a>`; last = rx.lastIndex; }
+  return out + hl(text.slice(last), re);
+}
+function hl(text, re) { const s = esc(text); return re ? s.replace(re, m => `<mark>${m}</mark>`) : s; }
+function renderNotes() {
+  const raw = $('#q').value.trim();
+  const words = raw ? raw.toLowerCase().split(/\s+/).filter(Boolean) : [];
+  const re = words.length ? new RegExp('(' + words.map(w => esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi') : null;
+  const filt = it => { const t = itemText(it).toLowerCase(); return words.every(w => t.includes(w)) && (topic === null || TOPICS[topic][1].test(itemText(it))); };
+  const filtering = words.length || topic !== null;
+  let total = 0, html = '';
+  if (!filtering) html += `<section class="nsec" id="n-poem"><h2>Poem</h2><p class="poem">${esc(D.poem.join('\n'))}</p>
+    <p class="sub">${D.answers.map(a => `<b>${esc(a.k)}:</b> ${esc(a.v)}`).join(' · ')}</p></section>`;
+  for (const s of D.sections) {
+    const items = s.items.filter(filt); total += items.length;
+    if (!items.length) continue;
+    html += `<section class="nsec" id="n-${s.id}"><h2>${esc(s.title)}</h2>${s.note ? `<p class="sub">${esc(s.note)}</p>` : ''}${s.link ? `<p class="sub"><a href="${esc(s.link)}" rel="noopener">${esc(s.link)}</a></p>` : ''}
+      ${items.map(it => `<div class="qa"><div class="q">${hl(it.q, re)}</div>${it.a.length > 3 ? `<div class="a note">${hl(it.a.join('\n'), re)}</div>` : it.a.map(a => `<p class="a${a.startsWith('Paraphrase') ? ' para' : a.startsWith('[') ? ' note' : ''}">${hl(a, re)}</p>`).join('')}</div>`).join('')}</section>`;
+  }
+  const posts = D.posts.filter(p => !filtering || filt({q: p.title, a: p.paras.map(x => x.t)}));
+  if (posts.length) html += `<section class="nsec" id="n-posts"><h2>Website posts</h2>${posts.map(p => `<div class="qa"><div class="q">${esc(p.title)}</div>${p.paras.map((x, i) => `<p class="a">${p.bullets && p.bullets[i] ? '• ' : ''}${mdLinks(x.t, re)}</p>`).join('')}</div>`).join('')}</section>`;
+  if (!filtering) html += `<section class="nsec" id="n-places"><h2>Places in the memoir</h2><div class="places">${D.places.map(p => `<div><h3>${esc(p.title)}</h3><p>${p.items.map(esc).join(' · ')}</p></div>`).join('')}</div></section>`;
+  $('#notesList').innerHTML = html || '<p class="empty">No questions match. Try fewer words.</p>';
+  $('#qCount').textContent = filtering ? `${total} match${total === 1 ? '' : 'es'}` : `${D.sections.reduce((n, s) => n + s.items.length, 0)} questions`;
+}
+
+/* ---------- map ---------- */
+function setStatus(id, st) { const el = $('#st-' + id); if (el) el.className = 'dot ' + st; }
+
+function initMap() {
+  map = L.map('mapCanvas', {zoomControl: true, worldCopyJump: true}).setView(store.get('view', [45.0, -111.9]), store.get('zoom', 7));
+  map.on('moveend', () => { const c = map.getCenter(); store.set('view', [c.lat, c.lng]); store.set('zoom', map.getZoom()); });
+  L.control.scale({imperial: true, metric: false}).addTo(map);
+
+  const bases = {
+    topo: L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}', {maxZoom: 18, maxNativeZoom: 16, attribution: 'USGS The National Map'}),
+    sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics'}),
+    otm: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {maxZoom: 17, subdomains: 'abc', attribution: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)'})
+  };
+  let base = store.get('base', 'topo'); if (!bases[base]) base = 'topo';
+  bases[base].addTo(map);
+  const seg = $('#baseSeg');
+  const syncSeg = () => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.base === base)));
+  syncSeg();
+  seg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.dataset.base === base) return; map.removeLayer(bases[base]); base = b.dataset.base; bases[base].addTo(map); bases[base].bringToBack(); store.set('base', base); syncSeg(); });
+
+  // panes so overlays stack in a sensible order
+  map.createPane('land').style.zIndex = 250;
+  map.createPane('elev').style.zIndex = 300;
+  map.createPane('areas').style.zIndex = 350;
+
+  /* public land (BLM Surface Management Agency) */
+  const land = L.tileLayer('https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_Cached_without_PriUnk/MapServer/tile/{z}/{y}/{x}', {pane: 'land', maxZoom: 18, maxNativeZoom: 14, opacity: +$('#op-land').value, attribution: 'BLM Surface Management Agency'});
+  watchTiles(land, 'land');
+  $('#op-land').addEventListener('input', e => land.setOpacity(+e.target.value));
+
+  /* elevation black-out from AWS Terrarium tiles */
+  let thrFt = store.get('thr', 11000);
+  $('#elevThr').value = thrFt; $('#elevLabel').textContent = thrFt.toLocaleString();
+  const ElevLayer = L.GridLayer.extend({
+    createTile(c, done) {
+      const tile = document.createElement('canvas'); tile.width = tile.height = 256;
+      const nz = Math.min(c.z, 14), dz = c.z - nz, px = c.x >> dz, py = c.y >> dz, sub = 256 >> dz;
+      const img = new Image(); img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const ctx = tile.getContext('2d', {willReadFrequently: true}); ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, (c.x - (px << dz)) * sub, (c.y - (py << dz)) * sub, sub, sub, 0, 0, 256, 256);
+          tile._raw = ctx.getImageData(0, 0, 256, 256); paintElev(tile); done(null, tile);
+        } catch (err) { done(err, tile); }
+      };
+      img.onerror = () => done(new Error('elevation tile failed'), tile);
+      img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${nz}/${px}/${py}.png`;
+      return tile;
+    }
+  });
+  function paintElev(tile) {
+    const raw = tile._raw; if (!raw) return;
+    const out = new ImageData(256, 256), d = raw.data, o = out.data, thrM = thrFt / FT;
+    for (let i = 0; i < d.length; i += 4) {
+      const m = d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768;
+      if (m > thrM) { o[i] = 12; o[i + 1] = 12; o[i + 2] = 12; o[i + 3] = 215; }
+    }
+    tile.getContext('2d').putImageData(out, 0, 0);
+  }
+  const elev = new ElevLayer({pane: 'elev', maxZoom: 18, attribution: 'Terrain Tiles on AWS (Mapzen)'});
+  watchTiles(elev, 'elev');
+  $('#elevThr').addEventListener('input', e => {
+    thrFt = +e.target.value; $('#elevLabel').textContent = thrFt.toLocaleString(); store.set('thr', thrFt);
+    for (const k in elev._tiles) paintElev(elev._tiles[k].el);
+  });
+
+  /* ruled-out states */
+  const states = L.layerGroup();
+  setStatus('states', 'load');
+  fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json').then(r => r.json()).then(us => {
+    const fc = topojson.feature(us, us.objects.states);
+    const out = {'08': 'Colorado: “The treasure is not in Colorado.”', '41': 'Oregon: “The treasure and all associated clues are not in Oregon.”'};
+    L.geoJSON({type: 'FeatureCollection', features: fc.features.filter(f => out[f.id])}, {
+      pane: 'areas', style: {color: '#c62828', weight: 2, dashArray: '6 4', fillColor: '#c62828', fillOpacity: .28},
+      onEachFeature: (f, l) => l.bindPopup(`<b>Ruled out</b>${esc(out[f.id])}`)
+    }).addTo(states);
+    setStatus('states', 'ok');
+  }).catch(() => setStatus('states', 'err'));
+
+  /* National Park Service units */
+  const nps = L.layerGroup();
+  let npsLoaded = false;
+  function loadNps() {
+    if (npsLoaded) return; npsLoaded = true; setStatus('nps', 'load');
+    const q = new URLSearchParams({where: '1=1', geometry: '-125,31,-100,49.5', geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: '*', outSR: '4326', f: 'geojson', geometryPrecision: '5', maxAllowableOffset: '0.002'});
+    fetch('https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/2/query?' + q)
+      .then(r => r.json()).then(gj => {
+        if (!gj.features) throw new Error('no features');
+        L.geoJSON(gj, {pane: 'areas',
+          style: f => { const p = f.properties || {}; const park = /national park/i.test(p.UNIT_TYPE || p.UNIT_NAME || ''); return {color: '#6a3d9a', weight: park ? 2.5 : 1.5, dashArray: '4 4', fillColor: '#6a3d9a', fillOpacity: park ? .12 : .06}; },
+          onEachFeature: (f, l) => { const p = f.properties || {}; l.bindPopup(`<b>${esc(p.UNIT_NAME || p.PARKNAME || 'Park Service unit')}</b>${esc(p.UNIT_TYPE || '')}<br>Not officially ruled out; most units charge entry and limit dogs.`); }
+        }).addTo(nps);
+        setStatus('nps', 'ok');
+      }).catch(() => { setStatus('nps', 'err'); npsLoaded = false; });
+  }
+
+  /* 75-mile rings */
+  const rings = L.layerGroup();
+  rings.addLayer(new RingMask(FENN, 75 * MILE));
+  for (const s of FENN) {
+    L.circle([s.lat, s.lng], {radius: 75 * MILE, pane: 'areas', color: '#1565c0', weight: 1, dashArray: '5 5', fill: false, interactive: false}).addTo(rings);
+    L.circleMarker([s.lat, s.lng], {radius: 5, color: '#fff', weight: 2, fillColor: '#1565c0', fillOpacity: 1})
+      .bindPopup(`<b>${esc(s.name)}</b>Fenn search spot (approx.). ${esc(s.note)}<br>Ring: 75 miles.`).addTo(rings);
+  }
+
+  /* candidate spots */
+  const cands = L.layerGroup();
+  for (const s of CANDS) {
+    L.circleMarker([s.lat, s.lng], {radius: 7, color: '#fff', weight: 2, fillColor: '#ff6a13', fillOpacity: 1})
+      .bindPopup(`<b>${esc(s.name)}</b>${esc(s.note)}<br><span class="mono">${s.lat.toFixed(4)}, ${s.lng.toFixed(4)} (approx.)</span>`)
+      .bindTooltip(s.name, {permanent: false, direction: 'top', offset: [0, -6]}).addTo(cands);
+  }
+
+  /* my pins */
+  const pinsLayer = L.layerGroup();
+  let pins = store.get('pins', []);
+  function drawPins() {
+    pinsLayer.clearLayers();
+    pins.forEach((p, i) => {
+      const m = L.marker([p.lat, p.lng], {draggable: true, icon: L.divIcon({className: '', html: '<div style="width:16px;height:16px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#2f5d3a;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)"></div>', iconSize: [16, 16], iconAnchor: [8, 16]})});
+      m.bindPopup(`<b>${esc(p.name)}</b>${esc(p.note)}<br><span class="mono">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</span>`);
+      m.on('dragend', () => { const ll = m.getLatLng(); pins[i].lat = ll.lat; pins[i].lng = ll.lng; savePins(); });
+      m.addTo(pinsLayer);
+    });
+    $('#pinList').innerHTML = pins.map((p, i) => `<li><div><a href="#map" data-go="${i}">${esc(p.name)}</a><small>${esc(p.note)}</small></div><button type="button" data-del="${i}" aria-label="Delete ${esc(p.name)}">Delete</button></li>`).join('');
+    $('#pinEmpty').hidden = pins.length > 0;
+  }
+  function savePins() { store.set('pins', pins); drawPins(); }
+  $('#pinList').addEventListener('click', e => {
+    const g = e.target.closest('[data-go]'), d = e.target.closest('[data-del]');
+    if (g) { e.preventDefault(); const p = pins[+g.dataset.go]; map.setView([p.lat, p.lng], Math.max(map.getZoom(), 13)); }
+    if (d) { const i = +d.dataset.del; if (d.dataset.confirm) { pins.splice(i, 1); savePins(); } else { d.dataset.confirm = '1'; d.textContent = 'Tap again'; } }
+  });
+  $('#pinExport').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(pins, null, 2)], {type: 'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'field-map-pins.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+  $('#pinImport').addEventListener('change', e => {
+    const f = e.target.files[0]; if (!f) return;
+    f.text().then(t => { const arr = JSON.parse(t); if (!Array.isArray(arr)) throw 0; pins = pins.concat(arr.filter(p => isFinite(p.lat) && isFinite(p.lng)).map(p => ({name: String(p.name || 'Pin'), note: String(p.note || ''), lat: +p.lat, lng: +p.lng}))); savePins(); })
+      .catch(() => { $('#toolHint').textContent = 'That file isn’t a pins export.'; });
+    e.target.value = '';
+  });
+
+  /* toggles */
+  const toggles = [['#lyr-land', land], ['#lyr-elev', elev], ['#lyr-states', states], ['#lyr-nps', nps], ['#lyr-rings', rings], ['#lyr-cands', cands], ['#lyr-pins', pinsLayer]];
+  const saved = store.get('layers', {});
+  for (const [sel, lyr] of toggles) {
+    const cb = $(sel); if (sel in saved) cb.checked = saved[sel];
+    const apply = () => { if (cb.checked) { lyr.addTo(map); if (lyr === nps) loadNps(); } else map.removeLayer(lyr); };
+    cb.addEventListener('change', () => { saved[sel] = cb.checked; store.set('layers', saved); apply(); });
+    apply();
+  }
+  drawPins();
+
+  /* tools */
+  let tool = 'elev';
+  const mileRings = L.layerGroup().addTo(map);
+  const hints = {elev: 'Tap the map to read elevation.', mile: 'Tap where you’d park to draw a 1-mile ring.', pin: 'Tap the map where the pin goes.'};
+  function setTool(t) {
+    tool = t;
+    for (const [id, k] of [['#toolElev', 'elev'], ['#toolMile', 'mile'], ['#toolPin', 'pin']]) $(id).setAttribute('aria-pressed', String(k === t));
+    $('#toolHint').textContent = hints[t];
+    map.getContainer().style.cursor = t === 'elev' ? '' : 'crosshair';
+  }
+  $('#toolElev').onclick = () => setTool('elev');
+  $('#toolMile').onclick = () => setTool('mile');
+  $('#toolPin').onclick = () => setTool('pin');
+  $('#clearMile').onclick = () => mileRings.clearLayers();
+
+  let pending = null;
+  map.on('click', e => {
+    const ll = e.latlng;
+    if (tool === 'mile') {
+      L.circle(ll, {radius: MILE, color: '#ff6a13', weight: 2, fillOpacity: .08}).addTo(mileRings);
+      L.circleMarker(ll, {radius: 4, color: '#ff6a13', fillOpacity: 1}).bindPopup('Parking spot<br>Ring = 1 mile straight-line').addTo(mileRings);
+    } else if (tool === 'pin') {
+      pending = ll; $('#pinCoords').textContent = `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`;
+      $('#pinName').value = ''; $('#pinNote').value = ''; $('#pinForm').hidden = false; $('#pinName').focus();
+    } else {
+      const pop = L.popup().setLatLng(ll).setContent('Reading elevation…').openOn(map);
+      elevationAt(ll).then(m => {
+        const ft = Math.round(m * FT);
+        pop.setContent(`<b>${ft.toLocaleString()} ft</b>${ft <= thrFt ? 'Below' : 'Above'} the ${thrFt.toLocaleString()} ft limit<br><span class="mono">${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}</span>`);
+      }).catch(() => pop.setContent('Couldn’t read elevation here.'));
+    }
+  });
+  $('#pinForm').addEventListener('submit', e => {
+    e.preventDefault(); if (!pending) return;
+    pins.push({name: $('#pinName').value.trim() || 'Pin', note: $('#pinNote').value.trim(), lat: pending.lat, lng: pending.lng});
+    savePins(); pending = null; $('#pinForm').hidden = true; setTool('elev');
+    if (!$('#lyr-pins').checked) { $('#lyr-pins').checked = true; $('#lyr-pins').dispatchEvent(new Event('change')); }
+  });
+  $('#pinCancel').onclick = () => { pending = null; $('#pinForm').hidden = true; };
+
+  /* panel collapse (phones) */
+  $('#panelToggle').onclick = () => { const p = $('#panel'); p.classList.toggle('closed'); $('#panelToggle').setAttribute('aria-expanded', String(!p.classList.contains('closed'))); };
+  if (window.matchMedia('(max-width:700px)').matches) { $('#panel').classList.add('closed'); $('#panelToggle').setAttribute('aria-expanded', 'false'); }
+}
+
+
+/* shades everything farther than r metres from every point (the area outside all rings) */
+const RingMask = L.Layer.extend({
+  initialize(pts, r) { this._pts = pts; this._r = r; },
+  onAdd(m) {
+    this._m = m; this._c = L.DomUtil.create('canvas', 'leaflet-zoom-hide');
+    this._c.style.pointerEvents = 'none';
+    m.getPane('areas').appendChild(this._c);
+    m.on('moveend zoomend resize viewreset', this._draw, this); this._draw();
+  },
+  onRemove(m) { m.off('moveend zoomend resize viewreset', this._draw, this); this._c.remove(); },
+  _draw() {
+    const m = this._m, s = m.getSize(), c = this._c;
+    L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0]));
+    c.width = s.x; c.height = s.y;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(40,52,70,0.28)'; ctx.fillRect(0, 0, s.x, s.y);
+    ctx.globalCompositeOperation = 'destination-out';
+    for (const p of this._pts) {
+      const ctr = m.latLngToContainerPoint([p.lat, p.lng]);
+      const dLng = this._r / (111320 * Math.cos(p.lat * Math.PI / 180));
+      const edge = m.latLngToContainerPoint([p.lat, p.lng + dLng]);
+      ctx.beginPath(); ctx.arc(ctr.x, ctr.y, Math.abs(edge.x - ctr.x), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+});
+
+/* elevation lookup at a point (zoom 14 Terrarium tile) */
+const tileCache = new Map();
+function elevationAt(ll) {
+  const z = 14, n = 2 ** z, lat = ll.lat * Math.PI / 180;
+  const xf = (ll.lng + 180) / 360 * n, yf = (1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * n;
+  const x = Math.floor(xf), y = Math.floor(yf), key = `${x}/${y}`;
+  let p = tileCache.get(key);
+  if (!p) {
+    p = new Promise((res, rej) => {
+      const img = new Image(); img.crossOrigin = 'anonymous';
+      img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 256; const ctx = c.getContext('2d', {willReadFrequently: true}); ctx.drawImage(img, 0, 0); res(ctx.getImageData(0, 0, 256, 256)); };
+      img.onerror = rej; img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+    });
+    tileCache.set(key, p); p.catch(() => tileCache.delete(key));
+  }
+  return p.then(d => { const px = Math.min(255, Math.floor((xf - x) * 256)), py = Math.min(255, Math.floor((yf - y) * 256)), i = (py * 256 + px) * 4; return d.data[i] * 256 + d.data[i + 1] + d.data[i + 2] / 256 - 32768; });
+}
+
+function watchTiles(layer, id) {
+  let errs = 0, oks = 0;
+  layer.on('loading', () => { if (!oks) setStatus(id, 'load'); });
+  layer.on('tileload', () => { oks++; setStatus(id, 'ok'); });
+  layer.on('tileerror', () => { errs++; if (!oks && errs > 3) setStatus(id, 'err'); });
+}
+
+renderRules();
+renderNotesShell();
+renderNotes();
+route();
+}
