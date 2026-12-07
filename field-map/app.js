@@ -349,6 +349,7 @@ function initMap() {
     rect: {name: 'Rectangle', key: 'r', draw: 'Rectangle', hint: 'Tap two opposite corners.'},
     circle: {name: 'Circle', key: 'c', draw: 'Circle', hint: 'Tap the center, then tap again at the edge.'},
     text: {name: 'Text note', key: 't', draw: 'Text', hint: 'Tap where the note goes, then type.'},
+    radius: {name: 'Circle by radius', key: 'k', hint: 'Tap the center, type a radius in miles, press Enter.'},
     ring: {name: '1-mile ring', key: 'o', hint: 'Tap where you’d park to see everything within a mile.'},
     pin: {name: 'Pin', key: 'n', hint: 'Tap where the pin goes, or type coordinates.'},
     edit: {name: 'Edit shapes', key: 'e', mode: 'Edit', hint: 'Drag a shape’s points to reshape it. Labels update as you go.'},
@@ -412,6 +413,22 @@ function initMap() {
     $('#measureDone').hidden = n < 2;
   }
 
+  function askRadius(ll) {
+    const f = document.createElement('form'); f.className = 'radius-form';
+    f.innerHTML = '<label>Radius <input type="number" min="0.01" step="any" inputmode="decimal" required> mi</label><button class="tool" type="submit">Place</button>';
+    const inp = f.querySelector('input'); inp.value = store.get('radiusMi', 1);
+    const pop = L.popup({closeButton: true, autoPan: true, minWidth: 220}).setLatLng(ll).setContent(f).openOn(map);
+    setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const mi = parseFloat(inp.value); if (!(mi > 0)) { inp.focus(); return; }
+      store.set('radiusMi', mi);
+      const c = L.circle(ll, {...DRAW, radius: mi * MILE, pmIgnore: false}).addTo(map);
+      attach(c); saveDrawings(); map.closePopup(pop);
+    });
+    inp.addEventListener('keydown', e => { if (e.key === 'Escape') map.closePopup(pop); });
+  }
+
   let pending = null;
   map.on('click', e => {
     const ll = e.latlng;
@@ -423,6 +440,7 @@ function initMap() {
       const l = L.polyline([ll, destination(ll, deg, mi * MILE)], {...DRAW, pmIgnore: false}).addTo(map);
       attach(l); saveDrawings(); return;
     }
+    if (tool === 'radius') { askRadius(ll); return; }
     if (tool === 'ring') {
       L.circle(ll, {radius: MILE, color: '#ff6a13', weight: 2, fillOpacity: .08}).addTo(mileRings);
       L.circleMarker(ll, {radius: 4, color: '#ff6a13', fillOpacity: 1}).bindPopup('Parking spot<br>Ring = 1 mile straight-line').addTo(mileRings);

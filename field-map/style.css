@@ -159,3 +159,8 @@ mark{background:#ffd8bf;color:#000;border-radius:2px}
 .basebar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .basebar button::after{content:attr(data-label);position:absolute;top:calc(100% + 6px);right:0;padding:4px 8px;border-radius:6px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
 .basebar button:hover::after,.basebar button:focus-visible::after{opacity:1}
+
+.radius-form{display:flex;align-items:center;gap:8px;margin:0}
+.radius-form label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
+.radius-form input{width:84px;min-height:40px;padding:6px 8px;font-size:16px;border:1px solid var(--line);border-radius:8px}
+.radius-form .tool{min-height:40px;padding:6px 12px}

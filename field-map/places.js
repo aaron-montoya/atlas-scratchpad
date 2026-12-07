@@ -29,7 +29,9 @@ window.CANDIDATES = [
   { name: "Beaverhead Rock", lat: 45.3874, lng: -112.4569, note: "Landmark Sacagawea recognized in 1805." },
   { name: "Twin Bridges, MT", lat: 45.5446, lng: -112.3328, note: "Beaverhead, Big Hole and Ruby come together here." },
   { name: "Dillon, MT", lat: 45.2163, lng: -112.6375, note: "Grandpa Fitzwater country." },
-  { name: "Bannack", lat: 45.1610, lng: -112.9950, note: "Grasshopper Creek ghost town." }
+  { name: "Bannack", lat: 45.1610, lng: -112.9950, note: "Grasshopper Creek ghost town." },
+  { name: "Jackson Hot Springs", lat: 45.3674237, lng: -113.4042213, note: "USGS position. Clark named this the Hot Springs Valley (1806). Possible \"waters' silent flight\" (steam). Resort is private." },
+  { name: "Elkhorn Hot Springs", lat: 45.4589736, lng: -113.107168, note: "USGS position. On Hot Springs Creek about 3 mi west of Comet Mountain (family cabin) and 6 mi north of Polaris. Possible \"waters' silent flight\" (steam)." }
 ];
 
 // Constraint cards. Quotes are Justin's words as recorded in the notes doc.
