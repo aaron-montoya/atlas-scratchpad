@@ -310,7 +310,8 @@ function initMap() {
   const COLORS = ['#c2185b', '#1565c0', '#2e7d32', '#ef6c00', '#6a1b9a', '#111111'];
   let shapeSeq = 0, selShape = null, shapeMode = null;
   const kind = l => l instanceof L.Circle ? 'Circle' : l instanceof L.Polygon ? 'Area' : l instanceof L.Polyline ? 'Line' : (l instanceof L.Marker && l.options.textMarker) ? 'Note' : 'Marker';
-  function meta(l) { if (!l._fm) l._fm = {id: ++shapeSeq, name: '', color: DRAW.color, hidden: false}; return l._fm; }
+  const FILL = 0.2, clamp01 = (v, d) => { v = +v; return v >= 0 && v <= 1 ? v : d; };
+  function meta(l) { if (!l._fm) l._fm = {id: ++shapeSeq, name: '', color: DRAW.color, hidden: false}; const m = l._fm; if (m.op == null) m.op = 1; if (m.fop == null) m.fop = FILL; return m; }
   function shapeName(l) {
     const m = meta(l); if (m.name) return m.name;
     if (kind(l) === 'Note') { const t = l.pm && l.pm.getText ? l.pm.getText() : l.options.text; if (t) return t; }
@@ -321,7 +322,12 @@ function initMap() {
     const t = (meta(l).name ? meta(l).name + ' · ' : '') + d;
     if (l.getTooltip()) l.setTooltipContent(t); else l.bindTooltip(t, {permanent: true, direction: 'center', className: 'measure-label'});
   }
-  function restyle(l) { if (l.setStyle) l.setStyle({color: meta(l).color, weight: l === selShape ? 5 : DRAW.weight}); }
+  function restyle(l) {
+    const m = meta(l);
+    if (l.setStyle) l.setStyle({color: m.color, weight: l === selShape ? 5 : DRAW.weight, opacity: m.op, fillOpacity: m.fop});
+    else if (l.setOpacity) l.setOpacity(m.op);
+    const tt = l.getTooltip && l.getTooltip(); if (tt && tt.setOpacity) tt.setOpacity(Math.max(m.op, 0.35));
+  }
   function saveDrawings() {
     const out = [];
     drawn.forEach(l => {
@@ -329,6 +335,8 @@ function initMap() {
       if (m.name) x.n = m.name;
       if (m.color !== DRAW.color) x.col = m.color;
       if (m.hidden) x.h = 1;
+      if (m.op !== 1) x.o = +m.op.toFixed(2);
+      if (m.fop !== FILL) x.fo = +m.fop.toFixed(2);
       if (l instanceof L.Circle) { const c = l.getLatLng(); out.push({t: 'circle', c: [c.lat, c.lng], r: l.getRadius(), ...x}); }
       else if (l instanceof L.Polygon) out.push({t: 'poly', p: l.getLatLngs()[0].map(q => [q.lat, q.lng]), ...x});
       else if (l instanceof L.Polyline) out.push({t: 'line', p: l.getLatLngs().map(q => [q.lat, q.lng]), ...x});
@@ -351,7 +359,7 @@ function initMap() {
     else if (d.t === 'line') l = L.polyline(d.p, o);
     else if (d.t === 'text') l = L.marker(d.c, {pmIgnore: false, textMarker: true, text: String(d.text || '')});
     else if (d.t === 'marker') l = L.marker(d.c, {pmIgnore: false});
-    if (l) { const id = Number.isInteger(d.i) && d.i > 0 ? d.i : ++shapeSeq; shapeSeq = Math.max(shapeSeq, id); l._fm = {id, name: String(d.n || '').slice(0, 60), color: col, hidden: !!d.h}; }
+    if (l) { const id = Number.isInteger(d.i) && d.i > 0 ? d.i : ++shapeSeq; shapeSeq = Math.max(shapeSeq, id); l._fm = {id, name: String(d.n || '').slice(0, 60), color: col, hidden: !!d.h, op: clamp01(d.o == null ? 1 : d.o, 1), fop: clamp01(d.fo == null ? FILL : d.fo, FILL)}; }
     return l;
   }
   function addDrawing(d) { const l = makeDrawing(d); if (!l) return; if (!l._fm.hidden) l.addTo(map); attach(l); }
@@ -388,12 +396,14 @@ function initMap() {
       const m = meta(l), sel = l === selShape, nm = esc(shapeName(l)), d = describe(l);
       let edit = '';
       if (sel) {
-        const circle = l instanceof L.Circle, c = circle ? l.getLatLng() : null, canEdit = !!l.pm && !m.hidden;
+        const circle = l instanceof L.Circle, c = circle ? l.getLatLng() : null, canEdit = !!l.pm && !m.hidden, fills = circle || l instanceof L.Polygon;
         edit = `<div class="shape-edit">
           <label>Name <input data-f="name" maxlength="60" value="${esc(m.name)}" placeholder="${esc(kind(l))} ${m.id}"></label>
           ${circle ? `<div class="row2"><label>Radius (mi) <input data-f="radius" type="number" min="0.01" step="any" inputmode="decimal" value="${+(l.getRadius() / MILE).toFixed(3)}"></label>
           <label>Center <input data-f="center" class="mono" value="${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}"></label></div>` : ''}
           ${l.setStyle ? `<div class="swatches" role="group" aria-label="Color">${COLORS.map(col => `<button type="button" data-col="${col}" style="background:${col}" aria-pressed="${col === m.color}" aria-label="Color ${col}"></button>`).join('')}</div>` : ''}
+          <label class="fade">${fills ? 'Line' : 'Opacity'} <input data-f="op" type="range" min="0.05" max="1" step="0.05" value="${m.op}"><output>${Math.round(m.op * 100)}%</output></label>
+          ${fills ? `<label class="fade">Fill <input data-f="fop" type="range" min="0" max="1" step="0.05" value="${m.fop}"><output>${Math.round(m.fop * 100)}%</output></label>` : ''}
           <div class="tools">
             <button type="button" class="tool ghost" data-act="zoom">Zoom to</button>
             ${canEdit ? `<button type="button" class="tool ghost" data-act="reshape" aria-pressed="${shapeMode === 'reshape'}">${kind(l) === 'Note' ? 'Edit text' : 'Reshape'}</button>
@@ -443,10 +453,17 @@ function initMap() {
   $('#shapeList').addEventListener('change', e => {
     const li = e.target.closest('li[data-id]'), f = e.target.dataset.f; if (!li || !f) return;
     const l = byId(+li.dataset.id); if (!l) return;
+    if (f === 'op' || f === 'fop') { saveDrawings(); return; }
     if (f === 'name') meta(l).name = e.target.value.trim().slice(0, 60);
     if (f === 'radius') { const mi = parseFloat(e.target.value); if (mi > 0) l.setRadius(mi * MILE); }
     if (f === 'center') { const c = parseCoords(e.target.value); if (c) l.setLatLng(c); }
     label(l); saveDrawings();
+  });
+  $('#shapeList').addEventListener('input', e => {
+    const li = e.target.closest('li[data-id]'), f = e.target.dataset.f; if (!li || (f !== 'op' && f !== 'fop')) return;
+    const l = byId(+li.dataset.id); if (!l) return;
+    meta(l)[f] = clamp01(e.target.value, f === 'op' ? 1 : FILL); restyle(l);
+    const out = e.target.parentElement.querySelector('output'); if (out) out.textContent = Math.round(meta(l)[f] * 100) + '%';
   });
   $('#shapeList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.f) { e.preventDefault(); e.target.blur(); } });
   renderShapes();

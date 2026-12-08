@@ -116,21 +116,21 @@
           <label><input type="checkbox" id="lyr-short" checked> Shortlist (yellow, named)</label>
           <label><input type="checkbox" id="lyr-others"> Other candidate spots (orange)</label>
           <p class="hint">The shortlist is what we're checking now. Nothing has been removed: tick the second box to see every other candidate.</p>
-          <label><input type="checkbox" id="lyr-pins" checked> My pins</label>
         </div>
-
+        <p class="hint">Cross-check land status in onX or Gaia before you go; Justin recommends both.</p>
+      </div>
+      <div class="panel-mine" id="panelMine" aria-label="My shapes and pins">
         <h2>My shapes</h2>
         <ul class="shapes" id="shapeList"></ul>
-        <p class="hint" id="shapeEmpty">No shapes yet. Lines, areas and circles you draw show up here, where you can rename, resize, recolor, hide or delete each one.</p>
+        <p class="hint" id="shapeEmpty">No shapes yet. Lines, areas and circles you draw show up here, where you can rename, resize, recolor, fade, hide or delete each one.</p>
 
-        <h2>My pins</h2>
+        <div class="panel-head"><h2>My pins</h2><label class="mini"><input type="checkbox" id="lyr-pins" checked> Show on map</label></div>
         <ul class="pins" id="pinList"></ul>
         <p class="hint" id="pinEmpty">No pins yet. Pins and drawings save in this browser only; export them to move devices.</p>
         <div class="tools">
           <button class="tool ghost" id="pinExport">Export pins &amp; drawings</button>
           <label class="tool ghost file">Import<input type="file" id="pinImport" accept="application/json"></label>
         </div>
-        <p class="hint">Cross-check land status in onX or Gaia before you go; Justin recommends both.</p>
       </div>
     </aside>
     <form class="pinform" id="pinForm" hidden>
