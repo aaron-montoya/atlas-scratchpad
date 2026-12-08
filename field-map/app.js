@@ -503,7 +503,9 @@ function initMap() {
   $('#rail').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool === tool && tool !== 'inspect' ? 'inspect' : b.dataset.tool); });
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]') || $('#view-map').hidden) return;
-    if (e.key === 'Escape') { setTool('inspect'); return; }
+    if (e.key === 'Escape') { if (!$('#poemCard').hidden) { showPoem(false); return; } setTool('inspect'); return; }
+    if (e.key.toLowerCase() === 'p') { e.preventDefault(); showPoem($('#poemCard').hidden); return; }
+    if (e.key.toLowerCase() === 'h') { e.preventDefault(); showPanel($('#view-map').classList.contains('nopanel')); return; }
     const hit = Object.entries(TOOLS).find(([, d]) => d.key === e.key.toLowerCase());
     if (hit) { e.preventDefault(); setTool(hit[0]); }
   });
@@ -596,6 +598,22 @@ function initMap() {
     $('#pinName').value = `${ll[0].toFixed(5)}, ${ll[1].toFixed(5)}`; $('#pinNote').value = '';
     $('#pinForm').hidden = false; $('#pinName').focus(); $('#pinName').select();
   });
+
+  /* poem card: small window over the map, opened from the bottom of the rail */
+  $('#poemText').textContent = D.poem.join('\n');
+  function showPoem(on) { $('#poemCard').hidden = !on; $('#poemBtn').setAttribute('aria-pressed', String(on)); store.set('poem', on); }
+  $('#poemBtn').onclick = () => showPoem($('#poemCard').hidden);
+  $('#poemClose').onclick = () => showPoem(false);
+  showPoem(store.get('poem', false));
+
+  /* hide / show the right panel (desktop); the map tools reflow into the freed space */
+  function showPanel(on) {
+    $('#view-map').classList.toggle('nopanel', !on); $('#panelShow').hidden = on;
+    $('#panelHide').setAttribute('aria-expanded', String(on)); store.set('panelHidden', !on);
+  }
+  $('#panelHide').onclick = () => showPanel(false);
+  $('#panelShow').onclick = () => showPanel(true);
+  showPanel(!store.get('panelHidden', false));
 
   /* panel collapse (phones) */
   $('#panelToggle').onclick = () => { const p = $('#panel'); p.classList.toggle('closed'); $('#panelToggle').setAttribute('aria-expanded', String(!p.classList.contains('closed'))); };

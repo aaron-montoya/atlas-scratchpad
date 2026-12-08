@@ -44,7 +44,13 @@
       <button type="button" data-tool="edit" aria-label="Edit shapes" title="Edit shapes (E)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.5l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
       <button type="button" data-tool="move" aria-label="Move shapes" title="Move shapes (G)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></button>
       <button type="button" data-tool="erase" aria-label="Erase shapes" title="Erase shapes (X)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h12"/><path d="M4.5 15.5l9-10 6 5.5-8.5 9H8z"/><path d="M9 11l5.5 5"/></svg></button>
+      <button type="button" id="poemBtn" class="rail-end" aria-label="Show the poem" title="Poem (P)" aria-pressed="false" aria-controls="poemCard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3V20.5H6z"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg></button>
     </nav>
+    <aside class="poemcard" id="poemCard" aria-label="Poem" hidden>
+      <header><strong>Poem</strong><button type="button" id="poemClose" aria-label="Close poem">✕</button></header>
+      <p class="poem" id="poemText"></p>
+    </aside>
+    <button type="button" class="panel-show" id="panelShow" aria-controls="panel" hidden>‹ Layers</button>
     <div id="mapCanvas" aria-label="Map"></div>
     <div class="topstack">
     <div class="optbar" id="optbar">
@@ -76,7 +82,7 @@
     <aside class="panel" id="panel">
       <button class="panel-toggle" id="panelToggle" aria-expanded="true">Layers</button>
       <div class="panel-body">
-        <h2>Layers</h2>
+        <div class="panel-head"><h2>Layers</h2><button type="button" class="panel-hide" id="panelHide" aria-controls="panel" title="Hide panel (H)">Hide ›</button></div>
         <div class="layer" data-layer="land">
           <label><input type="checkbox" id="lyr-land" checked> Public land by agency <span class="dot" id="st-land"></span></label>
           <p class="hint">Official BLM Surface Management Agency map. Private land shows as plain basemap.</p>
