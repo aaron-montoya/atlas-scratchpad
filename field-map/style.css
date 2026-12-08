@@ -199,15 +199,16 @@ mark{background:#ffd8bf;color:#000;border-radius:2px}
 .poemcard header button:hover{background:var(--chip)}
 .poemcard .poem{margin:0;border:0;border-radius:0;background:none;overflow-y:auto;font-size:15px;line-height:1.5;padding:12px 16px 16px}
 .panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.panel-hide,.panel-show{min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-weight:600;font-size:13px;cursor:pointer}
-.panel-hide{margin-top:10px}
-.panel-show{position:absolute;z-index:1100;top:12px;right:12px;min-height:44px;background:var(--panel);box-shadow:0 2px 12px rgba(0,0,0,.15)}
-.panel-show[hidden]{display:none}
+.panel-tab{position:absolute;z-index:1101;top:50%;right:351px;transform:translateY(-50%);width:26px;height:72px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-right:0;border-radius:10px 0 0 10px;background:var(--panel);color:var(--ink);cursor:pointer;box-shadow:-3px 2px 10px rgba(0,0,0,.14)}
+.panel-tab:hover{background:var(--chip)}
+.panel-tab svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.nopanel .panel-tab{right:0}
+.nopanel .panel-tab svg{transform:scaleX(-1)}
 .nopanel .panel{display:none}
-.nopanel .topstack{right:110px}
+.nopanel .topstack{right:12px}
 .nopanel .coordbar,.nopanel .coordmsg{right:12px;width:min(380px,calc(100% - 88px))}
 @media (max-width:700px){
-  .panel-hide,.panel-show{display:none}
+  .panel-tab{display:none}
   .nopanel .panel{display:flex}
   .nopanel .topstack{right:8px}
   .nopanel .coordbar,.nopanel .coordmsg{right:8px;width:auto}

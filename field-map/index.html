@@ -50,7 +50,7 @@
       <header><strong>Poem</strong><button type="button" id="poemClose" aria-label="Close poem">✕</button></header>
       <p class="poem" id="poemText"></p>
     </aside>
-    <button type="button" class="panel-show" id="panelShow" aria-controls="panel" hidden>‹ Layers</button>
+    <button type="button" class="panel-tab" id="panelTab" aria-controls="panel" aria-expanded="true" aria-label="Hide side panel" title="Hide panel (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     <div id="mapCanvas" aria-label="Map"></div>
     <div class="topstack">
     <div class="optbar" id="optbar">
@@ -82,7 +82,7 @@
     <aside class="panel" id="panel">
       <button class="panel-toggle" id="panelToggle" aria-expanded="true">Layers</button>
       <div class="panel-body">
-        <div class="panel-head"><h2>Layers</h2><button type="button" class="panel-hide" id="panelHide" aria-controls="panel" title="Hide panel (H)">Hide ›</button></div>
+        <h2>Layers</h2>
         <div class="layer" data-layer="land">
           <label><input type="checkbox" id="lyr-land" checked> Public land by agency <span class="dot" id="st-land"></span></label>
           <p class="hint">Official BLM Surface Management Agency map. Private land shows as plain basemap.</p>

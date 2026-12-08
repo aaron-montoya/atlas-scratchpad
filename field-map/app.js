@@ -625,11 +625,11 @@ function initMap() {
 
   /* hide / show the right panel (desktop); the map tools reflow into the freed space */
   function showPanel(on) {
-    $('#view-map').classList.toggle('nopanel', !on); $('#panelShow').hidden = on;
-    $('#panelHide').setAttribute('aria-expanded', String(on)); store.set('panelHidden', !on);
+    const t = $('#panelTab'), txt = on ? 'Hide side panel' : 'Show side panel';
+    $('#view-map').classList.toggle('nopanel', !on); store.set('panelHidden', !on);
+    t.setAttribute('aria-expanded', String(on)); t.setAttribute('aria-label', txt); t.title = txt + ' (H)';
   }
-  $('#panelHide').onclick = () => showPanel(false);
-  $('#panelShow').onclick = () => showPanel(true);
+  $('#panelTab').onclick = () => showPanel($('#view-map').classList.contains('nopanel'));
   showPanel(!store.get('panelHidden', false));
 
   /* panel collapse (phones) */
