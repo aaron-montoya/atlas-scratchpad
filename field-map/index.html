@@ -47,8 +47,18 @@
       <button type="button" id="poemBtn" class="rail-end" aria-label="Show the poem" title="Poem (P)" aria-pressed="false" aria-controls="poemCard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3V20.5H6z"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg></button>
     </nav>
     <aside class="poemcard" id="poemCard" aria-label="Poem" hidden>
-      <header><strong>Poem</strong><button type="button" id="poemClose" aria-label="Close poem">✕</button></header>
-      <p class="poem" id="poemText"></p>
+      <header>
+        <div class="poemtabs" role="tablist" aria-label="Text to show">
+          <button type="button" role="tab" id="poemTabA" aria-controls="poemText" aria-selected="true">Poem</button>
+          <button type="button" role="tab" id="poemTabB" aria-controls="poemMine" aria-selected="false">My text</button>
+        </div>
+        <button type="button" id="poemClose" aria-label="Close">✕</button>
+      </header>
+      <p class="poem" id="poemText" role="tabpanel" aria-labelledby="poemTabA"></p>
+      <div class="poemmine" id="poemMine" role="tabpanel" aria-labelledby="poemTabB" hidden>
+        <textarea id="poemMineText" spellcheck="false" aria-label="My text" placeholder="Paste anything you want to read beside the poem."></textarea>
+        <p class="hint">Saved in this browser only. It is not uploaded and is not part of the site.</p>
+      </div>
     </aside>
     <button type="button" class="panel-tab" id="panelTab" aria-controls="panel" aria-expanded="true" aria-label="Hide side panel" title="Hide panel (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     <div id="mapCanvas" aria-label="Map"></div>

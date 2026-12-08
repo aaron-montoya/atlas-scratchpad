@@ -621,6 +621,17 @@ function initMap() {
   function showPoem(on) { $('#poemCard').hidden = !on; $('#poemBtn').setAttribute('aria-pressed', String(on)); store.set('poem', on); }
   $('#poemBtn').onclick = () => showPoem($('#poemCard').hidden);
   $('#poemClose').onclick = () => showPoem(false);
+  /* second tab: the user's own pasted text, kept in this browser only */
+  function poemTab(mine) {
+    $('#poemText').hidden = mine; $('#poemMine').hidden = !mine;
+    $('#poemTabA').setAttribute('aria-selected', String(!mine)); $('#poemTabB').setAttribute('aria-selected', String(mine));
+    store.set('poemTab', mine ? 'mine' : 'poem');
+  }
+  $('#poemTabA').onclick = () => poemTab(false);
+  $('#poemTabB').onclick = () => poemTab(true);
+  $('#poemMineText').value = store.get('myText', '');
+  $('#poemMineText').addEventListener('input', e => store.set('myText', e.target.value));
+  poemTab(store.get('poemTab', 'poem') === 'mine');
   showPoem(store.get('poem', false));
 
   /* hide / show the right panel (desktop); the map tools reflow into the freed space */
