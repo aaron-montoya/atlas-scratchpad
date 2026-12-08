@@ -127,6 +127,21 @@
           <label><input type="checkbox" id="lyr-others"> Other candidate spots (orange)</label>
           <p class="hint">The shortlist is what we're checking now. Nothing has been removed: tick the second box to see every other candidate.</p>
         </div>
+        <div class="layer" data-layer="names">
+          <label><input type="checkbox" id="lyr-springs"> Named springs (USGS) <span class="dot" id="st-springs"></span></label>
+          <p class="hint">Every spring on the official USGS names list from the Bitterroots to West Yellowstone. Loaded live when you tick the box.</p>
+          <details class="namebox" id="springBox">
+            <summary>Browse the list <span id="springCount"></span></summary>
+            <input type="search" id="springFilter" placeholder="Filter: hot, bear, Beaverhead…" aria-label="Filter springs">
+            <ul class="names" id="springList"></ul>
+          </details>
+          <form class="namefind" id="nameFind">
+            <label for="nameQ">Find an official place name in the current view</label>
+            <div class="row2"><input id="nameQ" type="search" placeholder="hope, hole, bear…" minlength="3" required><button type="submit" class="tool">Find</button></div>
+          </form>
+          <p class="hint" id="nameMsg" aria-live="polite">Searches springs, streams, lakes, valleys, summits and towns. Zoom or pan first to set where it looks.</p>
+          <ul class="names" id="nameList"></ul>
+        </div>
         <p class="hint">Cross-check land status in onX or Gaia before you go; Justin recommends both.</p>
       </div>
       <div class="panel-mine" id="panelMine" aria-label="My shapes and pins">

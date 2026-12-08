@@ -223,6 +223,87 @@ function initMap() {
       }).catch(() => { setStatus('nps', 'err'); npsLoaded = false; });
   }
 
+  /* official place names (USGS GNIS), queried live from The National Map */
+  const GNIS = 'https://carto.nationalmap.gov/arcgis/rest/services/geonames/MapServer/';
+  const REGION = '-114.2,44.4,-111.0,46.1';
+  function gnis(layer, where, bbox, max) {
+    const q = new URLSearchParams({where, geometry: bbox, geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
+      outFields: 'gaz_id,gaz_name,gaz_featureclass,county_name,state_alpha', returnGeometry: 'true', outSR: '4326', resultRecordCount: String(max || 2000), f: 'json'});
+    return fetch(GNIS + layer + '/query?' + q).then(r => r.json()).then(j => {
+      if (j.error) throw new Error(j.error.message);
+      return (j.features || []).map(f => {
+        const g = f.geometry || {}, a = f.attributes, pt = g.points ? g.points[0] : g.paths ? g.paths[0][0] : [g.x, g.y];
+        return {id: a.gaz_id, name: a.gaz_name, cls: a.gaz_featureclass, where: [a.county_name, a.state_alpha].filter(Boolean).join(', '), lat: pt[1], lng: pt[0]};
+      }).filter(f => Number.isFinite(f.lat) && Number.isFinite(f.lng));
+    });
+  }
+  const placePopup = f => `<b>${esc(f.name)}</b>${esc(f.cls)}${f.where ? ' · ' + esc(f.where) : ''}<br><span class="mono">${f.lat.toFixed(5)}, ${f.lng.toFixed(5)}</span>`;
+  const nameRow = (f, i) => `<li><a href="#map" data-i="${i}">${esc(f.name)}</a><small>${esc(f.cls === 'Spring' ? f.where : f.cls + (f.where ? ' · ' + f.where : ''))}</small></li>`;
+
+  const springs = L.layerGroup();
+  let springData = null, springMarks = new Map(), springShown = [];
+  const coded = n => /^\d/.test(n);
+  function loadSprings() {
+    if (springData) return Promise.resolve(springData);
+    setStatus('springs', 'load');
+    return gnis(7, "gaz_featureclass='Spring'", REGION).then(list => {
+      const seen = new Set();
+      springData = list.filter(f => !seen.has(f.id) && seen.add(f.id)).sort((a, b) => coded(a.name) - coded(b.name) || a.name.localeCompare(b.name));
+      for (const f of springData) {
+        const m = L.circleMarker([f.lat, f.lng], {radius: 5, color: '#064e63', weight: 1.5, fillColor: '#3cc6e8', fillOpacity: .95, pmIgnore: true});
+        m.bindTooltip(f.name, {direction: 'top', offset: [0, -4]}).bindPopup(placePopup(f)); m.addTo(springs); springMarks.set(f.id, m);
+      }
+      setStatus('springs', 'ok'); renderSprings(); return springData;
+    }).catch(e => { setStatus('springs', 'err'); $('#springCount').textContent = '(could not load, try again)'; throw e; });
+  }
+  function renderSprings() {
+    if (!springData) return;
+    const q = $('#springFilter').value.trim().toLowerCase();
+    springShown = springData.filter(f => !q || (f.name + ' ' + f.where).toLowerCase().includes(q));
+    $('#springCount').textContent = `(${springShown.length}${q ? ' of ' + springData.length : ''})`;
+    $('#springList').innerHTML = springShown.map(nameRow).join('');
+  }
+  const springCb = $('#lyr-springs');
+  function applySprings() {
+    store.set('springsOn', springCb.checked);
+    if (springCb.checked) { springs.addTo(map); loadSprings().catch(() => {}); } else map.removeLayer(springs);
+  }
+  springCb.checked = store.get('springsOn', false); springCb.addEventListener('change', applySprings); applySprings();
+  $('#springBox').addEventListener('toggle', () => { if ($('#springBox').open) loadSprings().catch(() => {}); });
+  $('#springFilter').addEventListener('input', renderSprings);
+  $('#springList').addEventListener('click', e => {
+    const a = e.target.closest('[data-i]'); if (!a) return; e.preventDefault();
+    const f = springShown[+a.dataset.i]; if (!f) return;
+    if (!springCb.checked) { springCb.checked = true; applySprings(); }
+    map.setView([f.lat, f.lng], Math.max(map.getZoom(), 13)); springMarks.get(f.id).openPopup();
+  });
+
+  const found = L.layerGroup().addTo(map);
+  let foundList = [];
+  $('#nameFind').addEventListener('submit', e => {
+    e.preventDefault();
+    const term = $('#nameQ').value.trim().replace(/[%_]/g, ''); if (term.length < 3) return;
+    const b = map.getBounds(), bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => v.toFixed(4)).join(',');
+    const where = `UPPER(gaz_name) LIKE '%${term.toUpperCase().replace(/'/g, "''")}%'`;
+    $('#nameMsg').textContent = 'Searching…'; $('#nameList').innerHTML = ''; found.clearLayers();
+    Promise.allSettled([3, 5, 6, 7, 10, 12, 13, 14].map(l => gnis(l, where, bbox, 200))).then(rs => {
+      const seen = new Set(); foundList = [];
+      for (const r of rs) if (r.status === 'fulfilled') for (const f of r.value) if (!seen.has(f.id)) { seen.add(f.id); foundList.push(f); }
+      foundList.sort((a, b) => a.name.localeCompare(b.name));
+      const failed = rs.filter(r => r.status === 'rejected').length;
+      $('#nameMsg').textContent = failed === rs.length ? 'The USGS names service did not answer. Try again in a moment.'
+        : foundList.length ? `${foundList.length} name${foundList.length > 1 ? 's' : ''} containing “${term}” in this view.${failed ? ' Some categories did not load.' : ''}`
+        : `Nothing named “${term}” in this view. Zoom out and try again to look wider.`;
+      $('#nameList').innerHTML = foundList.map(nameRow).join('');
+      foundList.forEach(f => { f.mark = L.circleMarker([f.lat, f.lng], {radius: 7, color: '#111', weight: 2, fillColor: '#ff5ca8', fillOpacity: .95, pmIgnore: true}).bindTooltip(f.name, {direction: 'top', offset: [0, -6]}).bindPopup(placePopup(f)).addTo(found); });
+    });
+  });
+  $('#nameList').addEventListener('click', e => {
+    const a = e.target.closest('[data-i]'); if (!a) return; e.preventDefault();
+    const f = foundList[+a.dataset.i]; if (!f) return;
+    map.setView([f.lat, f.lng], Math.max(map.getZoom(), 12)); f.mark.openPopup();
+  });
+
   /* known Fenn search spots, with optional 75-mile rings (reference only) */
   const fennSpots = L.layerGroup(), rings = L.layerGroup();
   for (const s of FENN) {
