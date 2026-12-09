@@ -278,6 +278,56 @@ function initMap() {
     map.setView([f.lat, f.lng], Math.max(map.getZoom(), 13)); springMarks.get(f.id).openPopup();
   });
 
+  /* spring search: every mapped spring (USGS hydrography) pre-filtered to creek + public land + road, see springs.js */
+  const scan = L.layerGroup();
+  const NHD_FLOW = 'https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6/query';
+  const SCAN = window.SPRING_SCAN || {made: '', rows: []};
+  const AGENCY = {F: 'Forest Service', B: 'BLM', S: 'State', N: 'Park Service', O: 'Other public'};
+  const scanData = SCAN.rows.map((r, i) => ({i, lat: r[0], lng: r[1], ag: r[2], dr: r[3], d4: r[4] == null ? 99 : r[4], per: !!r[5], ft: r[6], name: r[7] || '', creek: r[8] || ''}));
+  const miles = d => d < 0.1 ? 'under 0.1 mi' : d.toFixed(d < 1 ? 2 : 1) + ' mi';
+  const scanTitle = f => f.name || 'Unnamed spring';
+  const scanPopup = f => `<b>${esc(scanTitle(f))}</b>${esc(AGENCY[f.ag] || 'Public')} land${f.ft ? ' · ' + Math.round(f.ft).toLocaleString() + ' ft' : ''}<br>` +
+    `${f.per ? 'Year-round' : 'Seasonal'} creek at the spring${f.creek ? '<br>Named water within 500 m: ' + esc(f.creek) : ''}<br>` +
+    `Nearest road ${miles(f.dr)}${f.d4 < f.dr ? ', 4WD road ' + miles(f.d4) : ''}<br><span class="mono">${f.lat.toFixed(4)}, ${f.lng.toFixed(4)}</span>`;
+  for (const f of scanData) {
+    f.mark = L.circleMarker([f.lat, f.lng], {radius: 6, color: '#0b3d1e', weight: 1.5, fillColor: f.per ? '#2fd16a' : '#c9f2d6', fillOpacity: .95, pmIgnore: true})
+      .bindTooltip(scanTitle(f), {direction: 'top', offset: [0, -5]}).bindPopup(() => scanPopup(f));
+    f.mark.on('popupopen', () => { // look up the creek's name once, when the spring is opened
+      if (f.asked) return; f.asked = true;
+      const q = new URLSearchParams({where: 'gnis_name IS NOT NULL', outFields: 'gnis_name', returnGeometry: 'false', distance: '500', units: 'esriSRUnit_Meter',
+        geometry: f.lng + ',' + f.lat, geometryType: 'esriGeometryPoint', inSR: '4326', spatialRel: 'esriSpatialRelIntersects', f: 'json'});
+      fetch(NHD_FLOW + '?' + q).then(r => r.json()).then(j => {
+        f.creek = [...new Set((j.features || []).map(x => x.attributes.gnis_name))].slice(0, 2).join(' / ');
+        if (f.creek) f.mark.setPopupContent(scanPopup(f));
+      }).catch(() => { f.asked = false; });
+    });
+  }
+  let scanShown = [];
+  const scanCb = $('#lyr-scan'), scanMi = $('#scanMi'), scanPer = $('#scanPer'), scan4 = $('#scan4wd');
+  function applyScan() {
+    const mi = +scanMi.value, per = scanPer.checked, four = scan4.checked;
+    $('#scanMiLabel').textContent = mi;
+    store.set('scan', {on: scanCb.checked, mi, per, four});
+    scan.clearLayers();
+    scanShown = scanData.filter(f => (four ? Math.min(f.dr, f.d4) : f.dr) <= mi && (!per || f.per)).sort((a, b) => a.dr - b.dr);
+    for (const f of scanShown) f.mark.addTo(scan);
+    $('#scanCount').textContent = `(${scanShown.length} of ${scanData.length})`;
+    $('#scanList').innerHTML = scanShown.map((f, i) => `<li><a href="#map" data-i="${i}">${esc(scanTitle(f))}</a><small>${esc(AGENCY[f.ag] || 'Public')} · road ${miles(f.dr)}${f.per ? ' · year-round' : ''}</small></li>`).join('');
+    if (scanCb.checked) scan.addTo(map); else map.removeLayer(scan);
+    setStatus('scan', scanData.length ? 'ok' : 'err');
+  }
+  { const s = store.get('scan', {on: false, mi: 1, per: false, four: false});
+    scanCb.checked = !!s.on; scanMi.value = s.mi || 1; scanPer.checked = !!s.per; scan4.checked = !!s.four; $('#scanMade').textContent = SCAN.made || 'an earlier date'; }
+  for (const el of [scanCb, scanPer, scan4]) el.addEventListener('change', applyScan);
+  scanMi.addEventListener('input', applyScan);
+  applyScan();
+  $('#scanList').addEventListener('click', e => {
+    const a = e.target.closest('[data-i]'); if (!a) return; e.preventDefault();
+    const f = scanShown[+a.dataset.i]; if (!f) return;
+    if (!scanCb.checked) { scanCb.checked = true; applyScan(); }
+    map.setView([f.lat, f.lng], Math.max(map.getZoom(), 14)); f.mark.openPopup();
+  });
+
   const found = L.layerGroup().addTo(map);
   let foundList = [];
   $('#nameFind').addEventListener('submit', e => {
