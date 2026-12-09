@@ -256,3 +256,5 @@ mark{background:#ffd8bf;color:#000;border-radius:2px}
 .namefind .row2{display:flex;gap:6px}
 .namefind .row2 input{flex:1}
 .namefind .row2 button{flex:none;min-height:38px;padding:0 14px}
+.namebox .mini{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--muted);min-height:30px;margin:2px 0}
+.namebox .mini input{width:16px;height:16px;min-height:0;accent-color:var(--forest)}

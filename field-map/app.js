@@ -302,7 +302,7 @@ function initMap() {
       }).catch(() => { f.asked = false; });
     });
   }
-  let scanShown = [];
+  let scanShown = [], scanListed = [];
   const scanCb = $('#lyr-scan'), scanMi = $('#scanMi'), scanPer = $('#scanPer'), scan4 = $('#scan4wd');
   function applyScan() {
     const mi = +scanMi.value, per = scanPer.checked, four = scan4.checked;
@@ -311,19 +311,31 @@ function initMap() {
     scan.clearLayers();
     scanShown = scanData.filter(f => (four ? Math.min(f.dr, f.d4) : f.dr) <= mi && (!per || f.per)).sort((a, b) => a.dr - b.dr);
     for (const f of scanShown) f.mark.addTo(scan);
-    $('#scanCount').textContent = `(${scanShown.length} of ${scanData.length})`;
-    $('#scanList').innerHTML = scanShown.map((f, i) => `<li><a href="#map" data-i="${i}">${esc(scanTitle(f))}</a><small>${esc(AGENCY[f.ag] || 'Public')} · road ${miles(f.dr)}${f.per ? ' · year-round' : ''}</small></li>`).join('');
     if (scanCb.checked) scan.addTo(map); else map.removeLayer(scan);
     setStatus('scan', scanData.length ? 'ok' : 'err');
+    listScan();
+  }
+  let scanMatch = [];
+  function listScan() { // the list follows the map view unless that box is unticked
+    if (scanMatch !== scanShown) scanMatch = scanShown;
+    const inView = $('#scanView').checked, b = map.getBounds();
+    const rows = inView ? scanMatch.filter(f => b.contains([f.lat, f.lng])) : scanMatch;
+    scanListed = rows;
+    $('#scanCount').textContent = inView ? `(${rows.length} in view, ${scanMatch.length} match)` : `(${scanMatch.length} of ${scanData.length})`;
+    $('#scanList').innerHTML = rows.slice(0, 400).map((f, i) => `<li><a href="#map" data-i="${i}">${esc(scanTitle(f))}</a><small>${esc(AGENCY[f.ag] || 'Public')} · road ${miles(f.dr)}${f.per ? ' · year-round' : ''}</small></li>`).join('') +
+      (rows.length > 400 ? `<li><small>Showing the nearest-to-road 400 of ${rows.length}. Zoom in to see the rest.</small></li>` : '');
   }
   { const s = store.get('scan', {on: false, mi: 1, per: false, four: false});
-    scanCb.checked = !!s.on; scanMi.value = s.mi || 1; scanPer.checked = !!s.per; scan4.checked = !!s.four; $('#scanMade').textContent = SCAN.made || 'an earlier date'; }
+    scanCb.checked = !!s.on; scanMi.value = s.mi || 1; scanPer.checked = !!s.per; scan4.checked = !!s.four; $('#scanMade').textContent = SCAN.made || 'an earlier date';
+    $('#scanView').checked = store.get('scanView', true); }
+  $('#scanView').addEventListener('change', () => { store.set('scanView', $('#scanView').checked); listScan(); });
+  map.on('moveend', () => { if ($('#scanBox').open || scanCb.checked) listScan(); });
   for (const el of [scanCb, scanPer, scan4]) el.addEventListener('change', applyScan);
   scanMi.addEventListener('input', applyScan);
   applyScan();
   $('#scanList').addEventListener('click', e => {
     const a = e.target.closest('[data-i]'); if (!a) return; e.preventDefault();
-    const f = scanShown[+a.dataset.i]; if (!f) return;
+    const f = scanListed[+a.dataset.i]; if (!f) return;
     if (!scanCb.checked) { scanCb.checked = true; applyScan(); }
     map.setView([f.lat, f.lng], Math.max(map.getZoom(), 14)); f.mark.openPopup();
   });
