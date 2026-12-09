@@ -353,7 +353,7 @@ function initMap() {
     `Nearest road ${miles(f.dr)}${f.d4 < f.dr ? ', 4WD road ' + miles(f.d4) : ''}${f.spring ? '<br><b>A spring-search spring is on or beside it.</b>' : ''}`;
   for (const f of quietData) {
     const flat = f.sl < 0.5;
-    f.line = L.polyline(f.paths, {color: flat ? '#a0005a' : '#e0408f', weight: flat ? 5 : 3.5, opacity: .9, dashArray: f.kind === 0 ? '6 5' : null, pmIgnore: true})
+    f.line = L.polyline(f.paths, {color: flat ? '#a0005a' : '#e0408f', weight: flat ? 5 : 3.5, opacity: .9, dashArray: f.kind === 0 ? '6 5' : null, bubblingMouseEvents: false, pmIgnore: true})
       .bindTooltip(f.name || 'Unnamed creek', {sticky: true}).bindPopup(() => quietPopup(f));
   }
   const quietCb = $('#lyr-quiet'), quietSl = $('#quietSl'), quietMi = $('#quietMi'), quietPer = $('#quietPer'), quiet4 = $('#quiet4wd'), quietSp = $('#quietSpring');
