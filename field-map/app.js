@@ -340,6 +340,41 @@ function initMap() {
     map.setView([f.lat, f.lng], Math.max(map.getZoom(), 14)); f.mark.openPopup();
   });
 
+  /* quiet water: flat stretches of small creeks near a road on public land, see quiet.js */
+  const quiet = L.layerGroup();
+  const QUIET = window.QUIET || {made: '', rows: []};
+  const KIND = ['Seasonal creek', 'Year-round creek', 'Through a pond or wetland'];
+  const quietData = QUIET.rows.map(r => {
+    const paths = r[0].map(flat => { const out = []; let la = 0, ln = 0; for (let i = 0; i < flat.length; i += 2) { la += flat[i]; ln += flat[i + 1]; out.push([la / 1e5, ln / 1e5]); } return out; });
+    return {paths, sl: r[1], kind: r[2], dr: r[3] == null ? 99 : r[3], d4: r[4] == null ? 99 : r[4], ag: r[5], name: r[6] || '', ft: r[7], spring: !!r[8], km: r[9]};
+  });
+  const quietPopup = f => `<b>${esc(f.name || 'Unnamed creek')}</b>${KIND[f.kind]} · slope about ${f.sl < 0.1 ? 'under 0.1' : f.sl.toFixed(1)}% (${Math.round(f.sl * 52.8)} ft per mile)<br>` +
+    `${esc(AGENCY[f.ag] || 'Public')} land${f.ft ? ' · about ' + Math.round(f.ft).toLocaleString() + ' ft' : ''}${f.km ? ' · stretch ' + (f.km * 0.6214).toFixed(f.km < 1.6 ? 2 : 1) + ' mi long' : ''}<br>` +
+    `Nearest road ${miles(f.dr)}${f.d4 < f.dr ? ', 4WD road ' + miles(f.d4) : ''}${f.spring ? '<br><b>A spring-search spring is on or beside it.</b>' : ''}`;
+  for (const f of quietData) {
+    const flat = f.sl < 0.5;
+    f.line = L.polyline(f.paths, {color: flat ? '#a0005a' : '#e0408f', weight: flat ? 5 : 3.5, opacity: .9, dashArray: f.kind === 0 ? '6 5' : null, pmIgnore: true})
+      .bindTooltip(f.name || 'Unnamed creek', {sticky: true}).bindPopup(() => quietPopup(f));
+  }
+  const quietCb = $('#lyr-quiet'), quietSl = $('#quietSl'), quietMi = $('#quietMi'), quietPer = $('#quietPer'), quiet4 = $('#quiet4wd'), quietSp = $('#quietSpring');
+  function applyQuiet() {
+    const sl = +quietSl.value, mi = +quietMi.value, per = quietPer.checked, four = quiet4.checked, sp = quietSp.checked;
+    $('#quietSlLabel').textContent = sl; $('#quietMiLabel').textContent = mi;
+    store.set('quiet', {on: quietCb.checked, sl, mi, per, four, sp});
+    quiet.clearLayers();
+    let n = 0;
+    for (const f of quietData) if (f.sl < sl && (four ? Math.min(f.dr, f.d4) : f.dr) <= mi && (!per || f.kind > 0) && (!sp || f.spring)) { f.line.addTo(quiet); n++; }
+    if (quietCb.checked) quiet.addTo(map); else map.removeLayer(quiet);
+    setStatus('quiet', quietData.length ? 'ok' : 'err');
+    $('#quietCount').textContent = `${n.toLocaleString()} of ${quietData.length.toLocaleString()} stretches match.`;
+  }
+  { const s = store.get('quiet', {on: false, sl: 1, mi: 1, per: false, four: false, sp: false});
+    quietCb.checked = !!s.on; quietSl.value = s.sl || 1; quietMi.value = s.mi || 1; quietPer.checked = !!s.per; quiet4.checked = !!s.four; quietSp.checked = !!s.sp;
+    $('#quietMade').textContent = QUIET.made || 'an earlier date'; }
+  for (const el of [quietCb, quietPer, quiet4, quietSp]) el.addEventListener('change', applyQuiet);
+  for (const el of [quietSl, quietMi]) el.addEventListener('input', applyQuiet);
+  applyQuiet();
+
   const found = L.layerGroup().addTo(map);
   let foundList = [];
   $('#nameFind').addEventListener('submit', e => {

@@ -19,6 +19,8 @@ A static map + notes reference for a treasure-hunt research project.
 | Ruled-out states | `us-atlas` state boundaries (jsDelivr) |
 | National Park Service units | NPS Land Resources Division boundary service (ArcGIS) |
 | 75-mile rings | Computed from `places.js` |
+| Spring search | `springs.js`, worked out once from USGS hydrography, BLM land status and USGS roads |
+| Quiet water (flat creek stretches) | `quiet.js`, worked out once from USGS NHDPlus HR stream slopes, USGS roads (National Map transportation) and BLM Surface Management Agency |
 
 Personal pins are saved in the browser (localStorage) only; use Export/Import to move them between devices.
 
