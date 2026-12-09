@@ -283,14 +283,14 @@ function initMap() {
   const NHD_FLOW = 'https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6/query';
   const SCAN = window.SPRING_SCAN || {made: '', rows: []};
   const AGENCY = {F: 'Forest Service', B: 'BLM', S: 'State', N: 'Park Service', O: 'Other public'};
-  const scanData = SCAN.rows.map((r, i) => ({i, lat: r[0], lng: r[1], ag: r[2], dr: r[3], d4: r[4] == null ? 99 : r[4], per: !!r[5], ft: r[6], name: r[7] || '', creek: r[8] || ''}));
+  const scanData = SCAN.rows.concat(SCAN.state || []).map((r, i) => ({i, lat: r[0], lng: r[1], ag: r[2], dr: r[3], d4: r[4] == null ? 99 : r[4], per: !!r[5], ft: r[6], name: r[7] || '', creek: '', src: r[8] || ''}));
   const miles = d => d < 0.1 ? 'under 0.1 mi' : d.toFixed(d < 1 ? 2 : 1) + ' mi';
   const scanTitle = f => f.name || 'Unnamed spring';
   const scanPopup = f => `<b>${esc(scanTitle(f))}</b>${esc(AGENCY[f.ag] || 'Public')} land${f.ft ? ' · ' + Math.round(f.ft).toLocaleString() + ' ft' : ''}<br>` +
     `${f.per ? 'Year-round' : 'Seasonal'} creek at the spring${f.creek ? '<br>Named water within 500 m: ' + esc(f.creek) : ''}<br>` +
-    `Nearest road ${miles(f.dr)}${f.d4 < f.dr ? ', 4WD road ' + miles(f.d4) : ''}<br><span class="mono">${f.lat.toFixed(4)}, ${f.lng.toFixed(4)}</span>`;
+    `Nearest road ${miles(f.dr)}${f.d4 < f.dr ? ', 4WD road ' + miles(f.d4) : ''}<br>${f.src ? 'Montana state record' + (f.src === 'a' ? ', location only approximate' : '') + '<br>' : ''}<span class="mono">${f.lat.toFixed(4)}, ${f.lng.toFixed(4)}</span>`;
   for (const f of scanData) {
-    f.mark = L.circleMarker([f.lat, f.lng], {radius: 6, color: '#0b3d1e', weight: 1.5, fillColor: f.per ? '#2fd16a' : '#c9f2d6', fillOpacity: .95, pmIgnore: true})
+    f.mark = L.circleMarker([f.lat, f.lng], {radius: 6, color: f.src ? '#8a4b00' : '#0b3d1e', weight: f.src ? 2.5 : 1.5, fillColor: f.per ? '#2fd16a' : '#c9f2d6', fillOpacity: .95, pmIgnore: true})
       .bindTooltip(scanTitle(f), {direction: 'top', offset: [0, -5]}).bindPopup(() => scanPopup(f));
     f.mark.on('popupopen', () => { // look up the creek's name once, when the spring is opened
       if (f.asked) return; f.asked = true;

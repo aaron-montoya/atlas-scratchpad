@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.19.3/dist/leaflet-geoman.css">
-<link rel="stylesheet" href="style.css?v=12081920">
+<link rel="stylesheet" href="style.css?v=12081950">
 </head>
 <body>
 <header class="top">
@@ -144,7 +144,7 @@
         </div>
         <div class="layer" data-layer="scan">
           <label><input type="checkbox" id="lyr-scan"> Spring search: creek, public land, near a road <span class="dot" id="st-scan"></span></label>
-          <p class="hint">Every spring the USGS has mapped, named or not, that has a mapped creek within 100 m of it, sits on public land and has a road within 5 miles: 1,230 of the 2,127 in the region. Worked out once on <span id="scanMade"></span>, so it loads instantly.</p>
+          <p class="hint">Every spring the USGS has mapped, named or not, that has a mapped creek within 100 m of it, sits on public land and has a road within 5 miles: 1,230 of the 2,127 in the region, plus 96 from Montana's state records. Worked out once on <span id="scanMade"></span>, so it loads instantly.</p>
           <label class="slider">Road within <b id="scanMiLabel">1</b> mi <input type="range" id="scanMi" min="0.25" max="5" step="0.25" value="1"></label>
           <label><input type="checkbox" id="scanPer"> Year-round creek only</label>
           <label><input type="checkbox" id="scan4wd"> Count 4WD roads as roads</label>
@@ -153,7 +153,7 @@
             <label class="mini"><input type="checkbox" id="scanView" checked> Only list what's in the map view</label>
             <ul class="names" id="scanList"></ul>
           </details>
-          <p class="hint">Green = year-round creek, pale = seasonal. Road distance is a straight line to the nearest mapped road, so the drive or walk can be longer.</p>
+          <p class="hint">Green = year-round creek, pale = seasonal. A brown ring marks 96 extra springs from Montana's own records; their names are often the owner or site, and some are only roughly placed. Road distance is a straight line to the nearest mapped road, so the drive or walk can be longer.</p><p class="hint">Coverage is uneven: some ranges, the Pioneers among them, have very few springs recorded by anyone. An empty area means not mapped, not dry.</p>
         </div>
         <p class="hint">Cross-check land status in onX or Gaia before you go; Justin recommends both.</p>
       </div>
@@ -207,9 +207,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.19.3/dist/leaflet-geoman.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="data.js?v=12081920"></script>
-<script src="places.js?v=12081920"></script>
-<script src="springs.js?v=12081920"></script>
-<script src="app.js?v=12081920"></script>
+<script src="data.js?v=12081950"></script>
+<script src="places.js?v=12081950"></script>
+<script src="springs.js?v=12081950"></script>
+<script src="app.js?v=12081950"></script>
 </body>
 </html>
