@@ -261,3 +261,11 @@ mark{background:#ffd8bf;color:#000;border-radius:2px}
 .legend.roadkey{display:block;list-style:none;padding:0;margin:6px 0 0}
 .legend.roadkey li{margin:3px 0}
 .legend.roadkey i{width:26px;height:4px;border:0;border-radius:2px;vertical-align:middle;margin-right:8px}
+.map3d{position:absolute;inset:0 0 0 52px;z-index:1300;background:#dfe8dc}
+.map3d[hidden]{display:none}
+#map3dCanvas{position:absolute;inset:0}
+.map3d-bar{position:absolute;z-index:2;top:10px;left:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+.map3d-bar .tool[aria-pressed=true]{background:var(--solid);color:#fff}
+.map3d-bar .hint{margin:0}
+.map3d-help{position:absolute;z-index:2;left:10px;bottom:30px;max-width:420px;margin:0;padding:6px 10px;font-size:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;opacity:.92}
+@media (max-width:760px){.map3d{inset:0 0 0 48px}.map3d-help{display:none}}

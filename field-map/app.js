@@ -451,6 +451,82 @@ function initMap() {
   map.on('moveend', () => { if (roadsCb.checked) loadRoads(); });
   applyRoads();
 
+  /* 3D view: MapLibre GL draped over free AWS terrain tiles, opened at the same spot as the 2D map */
+  let map3d = null, base3d = store.get('base3d', 'sat');
+  const ML = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl';
+  function loadML() {
+    if (window.maplibregl) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = ML + '.css'; document.head.appendChild(l);
+      const sc = document.createElement('script'); sc.src = ML + '.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc);
+    });
+  }
+  function overlay3d() {
+    const feats = [];
+    quiet.eachLayer(l => {
+      const ll = l.getLatLngs(), lines = ll.length && ll[0].lat === undefined ? ll : [ll];
+      for (const line of lines) feats.push({type: 'Feature', properties: {k: 'quiet'}, geometry: {type: 'LineString', coordinates: line.map(p => [p.lng, p.lat])}});
+    });
+    const showOthers = map.hasLayer(cands);
+    for (const c of CANDS) if (c.short || showOthers) feats.push({type: 'Feature', properties: {k: c.short ? 'short' : 'cand', name: c.name}, geometry: {type: 'Point', coordinates: [c.lng, c.lat]}});
+    for (const p of store.get('pins', [])) feats.push({type: 'Feature', properties: {k: 'pin', name: p.name}, geometry: {type: 'Point', coordinates: [p.lng, p.lat]}});
+    return {type: 'FeatureCollection', features: feats};
+  }
+  function sync3dBase() {
+    document.querySelectorAll('[data-b3]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.b3 === base3d)));
+    if (!map3d || !map3d.getLayer('sat')) return;
+    map3d.setLayoutProperty('sat', 'visibility', base3d === 'sat' ? 'visible' : 'none');
+    map3d.setLayoutProperty('topo', 'visibility', base3d === 'topo' ? 'visible' : 'none');
+  }
+  async function open3d() {
+    const box = $('#map3d'), msg = $('#map3dMsg');
+    box.hidden = false; msg.textContent = 'Loading 3D…';
+    try { await loadML(); } catch { msg.textContent = 'The 3D viewer did not load. Check the connection and try again.'; return; }
+    const c = map.getCenter(), z = Math.max(map.getZoom() - 1, 3);
+    if (map3d) {
+      map3d.resize(); map3d.jumpTo({center: [c.lng, c.lat], zoom: z});
+      map3d.getSource('over').setData(overlay3d()); msg.textContent = ''; return;
+    }
+    map3d = new maplibregl.Map({
+      container: 'map3dCanvas', center: [c.lng, c.lat], zoom: z, pitch: 60, bearing: 0, maxPitch: 85, attributionControl: {compact: true},
+      style: {
+        version: 8,
+        sources: {
+          sat: {type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics'},
+          topo: {type: 'raster', tiles: ['https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 16, attribution: 'USGS The National Map'},
+          dem: {type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 15, attribution: 'Terrain Tiles on AWS'},
+          over: {type: 'geojson', data: overlay3d()}
+        },
+        layers: [
+          {id: 'bg', type: 'background', paint: {'background-color': '#dfe8dc'}},
+          {id: 'sat', type: 'raster', source: 'sat', layout: {visibility: base3d === 'sat' ? 'visible' : 'none'}},
+          {id: 'topo', type: 'raster', source: 'topo', layout: {visibility: base3d === 'topo' ? 'visible' : 'none'}},
+          {id: 'quiet', type: 'line', source: 'over', filter: ['==', ['get', 'k'], 'quiet'], paint: {'line-color': '#ff4fa3', 'line-width': 3.5}},
+          {id: 'pts', type: 'circle', source: 'over', filter: ['!=', ['get', 'k'], 'quiet'],
+            paint: {'circle-radius': ['match', ['get', 'k'], 'short', 8, 6], 'circle-color': ['match', ['get', 'k'], 'short', '#ffd21f', 'pin', '#2f5d3a', '#ff6a13'], 'circle-stroke-color': '#111', 'circle-stroke-width': 2}}
+        ],
+        terrain: {source: 'dem', exaggeration: 1.3}
+      }
+    });
+    map3d.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'top-right');
+    map3d.addControl(new maplibregl.ScaleControl({unit: 'imperial'}), 'bottom-left');
+    map3d.on('click', 'pts', e => { const f = e.features[0]; new maplibregl.Popup({offset: 8}).setLngLat(e.lngLat).setText(f.properties.name || '').addTo(map3d); });
+    map3d.on('mouseenter', 'pts', () => { map3d.getCanvas().style.cursor = 'pointer'; });
+    map3d.on('mouseleave', 'pts', () => { map3d.getCanvas().style.cursor = ''; });
+    map3d.on('load', () => { msg.textContent = ''; });
+    map3d.on('error', () => { if (msg.textContent === 'Loading 3D…') msg.textContent = 'Some map tiles did not load.'; });
+  }
+  function close3d() {
+    if ($('#map3d').hidden) return;
+    if (map3d) { const c = map3d.getCenter(); map.setView([c.lat, c.lng], Math.min(18, Math.round(map3d.getZoom() + 1))); }
+    $('#map3d').hidden = true;
+  }
+  $('#open3d').addEventListener('click', open3d);
+  $('#close3d').addEventListener('click', close3d);
+  document.querySelectorAll('[data-b3]').forEach(b => b.addEventListener('click', () => { base3d = b.dataset.b3; store.set('base3d', base3d); sync3dBase(); }));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close3d(); });
+  sync3dBase();
+
   const found = L.layerGroup().addTo(map);
   let foundList = [];
   $('#nameFind').addEventListener('submit', e => {
