@@ -397,13 +397,35 @@ function initMap() {
     if (layer <= 31 || /byway|hwy|highway/i.test(name)) return {kind: /byway/i.test(name) ? 'Scenic byway' : 'Highway', style: {color: '#1a2f6b', weight: 5}};
     return {kind: 'County or local road', style: {color: '#2f7de1', weight: 3.5}};
   }
-  function queryRoads(url, bbox, fields, off) {
+  function queryRoads(url, bbox, fields, off, zoom) {
+    if (zoom == null) zoom = map.getZoom();
     const q = new URLSearchParams({where: '1=1', geometry: bbox, geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
-      outFields: fields, returnGeometry: 'true', outSR: '4326', geometryPrecision: '5', maxAllowableOffset: String(Math.max(0.00005, 0.6 / Math.pow(2, map.getZoom()))), resultOffset: String(off || 0), resultRecordCount: '2000', f: 'json'});
+      outFields: fields, returnGeometry: 'true', outSR: '4326', geometryPrecision: '5', maxAllowableOffset: String(Math.max(0.00005, 0.6 / Math.pow(2, zoom))), resultOffset: String(off || 0), resultRecordCount: '2000', f: 'json'});
     return fetch(url + '/query?' + q).then(r => r.json()).then(j => {
       if (j.error) throw new Error(j.error.message);
       const feats = j.features || [];
-      return j.exceededTransferLimit && (off || 0) < 6000 ? queryRoads(url, bbox, fields, (off || 0) + 2000).then(more => feats.concat(more)) : feats;
+      return j.exceededTransferLimit && (off || 0) < 6000 ? queryRoads(url, bbox, fields, (off || 0) + 2000, zoom).then(more => feats.concat(more)) : feats;
+    });
+  }
+  function fetchRoads(bbox, zoom) { // -> {pieces: [{paths, look, title, extra}], failed, total}
+    const fsFields = 'id,name,oper_maint_level,surface_type,route_status';
+    const jobs = [
+      ...[29, 30, 31, 32, 35].map(l => queryRoads(TNM_ROADS + l, bbox, 'name,mtfcc_code,federal_lands_route,state_route', 0, zoom).then(fs => ({src: 'tnm', l, fs}))),
+      queryRoads(FS_ROADS + '0', bbox, fsFields, 0, zoom).then(fs => ({src: 'fs', fs})),
+      queryRoads(FS_ROADS + '1', bbox, fsFields, 0, zoom).then(fs => ({src: 'fsClosed', fs}))
+    ];
+    return Promise.allSettled(jobs).then(rs => {
+      let failed = 0; const pieces = [];
+      const ok = rs.filter(r => r.status === 'fulfilled' || (failed++, false)).map(r => r.value);
+      for (const r of ok.filter(r => r.src === 'tnm')) for (const f of r.fs) {
+        const a = f.attributes;
+        pieces.push({paths: (f.geometry && f.geometry.paths) || [], look: tnmStyle(a, r.l), title: a.name || (a.federal_lands_route ? 'Forest road ' + a.federal_lands_route : 'Unnamed road'), extra: 'USGS road map'});
+      }
+      for (const r of ok.filter(r => r.src !== 'tnm')) for (const f of r.fs) {
+        const a = f.attributes, surf = a.surface_type ? cap(String(a.surface_type).replace(/^\w+ - /, '')) : '';
+        pieces.push({paths: (f.geometry && f.geometry.paths) || [], look: fsStyle(a, r.src === 'fsClosed'), title: 'Forest road ' + (a.id || '?') + (a.name ? ': ' + cap(a.name) : ''), extra: (surf ? 'Surface: ' + esc(surf) + '<br>' : '') + 'Forest Service road records'});
+      }
+      return {pieces, failed, total: rs.length};
     });
   }
   function drawRoad(f, look, popup) {
@@ -418,28 +440,13 @@ function initMap() {
     const b = map.getBounds().pad(0.15), bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => v.toFixed(4)).join(',');
     const id = ++roadsReq;
     setStatus('roads', 'load'); $('#roadsMsg').textContent = 'Loading roads…';
-    const fsFields = 'id,name,oper_maint_level,surface_type,route_status';
-    Promise.allSettled([
-      ...[29, 30, 31, 32, 35].map(l => queryRoads(TNM_ROADS + l, bbox, 'name,mtfcc_code,federal_lands_route,state_route').then(fs => ({src: 'tnm', l, fs}))),
-      queryRoads(FS_ROADS + '0', bbox, fsFields).then(fs => ({src: 'fs', fs})),
-      queryRoads(FS_ROADS + '1', bbox, fsFields).then(fs => ({src: 'fsClosed', fs}))
-    ]).then(rs => {
+    fetchRoads(bbox).then(({pieces, failed, total}) => {
       if (id !== roadsReq) return;
       roads.clearLayers();
-      let n = 0, failed = 0;
-      const ok = rs.filter(r => r.status === 'fulfilled' || (failed++, false)).map(r => r.value);
-      for (const r of ok.filter(r => r.src === 'tnm')) for (const f of r.fs) {
-        const a = f.attributes, look = tnmStyle(a, r.l);
-        drawRoad(f, look, {title: a.name || (a.federal_lands_route ? 'Forest road ' + a.federal_lands_route : 'Unnamed road'), extra: 'USGS road map'}); n++;
-      }
-      for (const r of ok.filter(r => r.src !== 'tnm')) for (const f of r.fs) {
-        const a = f.attributes, look = fsStyle(a, r.src === 'fsClosed');
-        const surf = a.surface_type ? cap(String(a.surface_type).replace(/^\w+ - /, '')) : '';
-        drawRoad(f, look, {title: 'Forest road ' + (a.id || '?') + (a.name ? ': ' + cap(a.name) : ''), extra: (surf ? 'Surface: ' + esc(surf) + '<br>' : '') + 'Forest Service road records'}); n++;
-      }
-      setStatus('roads', failed === rs.length ? 'err' : 'ok');
-      $('#roadsMsg').textContent = failed === rs.length ? 'The road services did not answer. Try again in a moment.'
-        : `${n.toLocaleString()} road pieces in this view.${failed ? ' Some road sources did not load.' : ''}`;
+      for (const pc of pieces) drawRoad({geometry: {paths: pc.paths}}, pc.look, {title: pc.title, extra: pc.extra});
+      setStatus('roads', failed === total ? 'err' : 'ok');
+      $('#roadsMsg').textContent = failed === total ? 'The road services did not answer. Try again in a moment.'
+        : `${pieces.length.toLocaleString()} road pieces in this view.${failed ? ' Some road sources did not load.' : ''}`;
     });
   }
   function applyRoads() {
@@ -478,6 +485,28 @@ function initMap() {
     map3d.setLayoutProperty('sat', 'visibility', base3d === 'sat' ? 'visible' : 'none');
     map3d.setLayoutProperty('topo', 'visibility', base3d === 'topo' ? 'visible' : 'none');
   }
+  let roads3dReq = 0;
+  function load3dRoads() {
+    sync3dRoadsBtn();
+    if (!map3d || !map3d.getSource('roads')) return;
+    const src = map3d.getSource('roads'), empty = {type: 'FeatureCollection', features: []};
+    const z = map3d.getZoom() + 1; // same scale as the 2D map's zoom
+    if (!roadsCb.checked) { src.setData(empty); return; }
+    if (z < ROAD_MIN_ZOOM) { src.setData(empty); $('#map3dMsg').textContent = 'Zoom in closer to load roads.'; return; }
+    const c = map3d.getCenter(), b = map3d.getBounds(), dy = 0.25, dx = 0.35;
+    const bbox = [Math.max(b.getWest(), c.lng - dx), Math.max(b.getSouth(), c.lat - dy), Math.min(b.getEast(), c.lng + dx), Math.min(b.getNorth(), c.lat + dy)].map(v => v.toFixed(4)).join(',');
+    const id = ++roads3dReq;
+    $('#map3dMsg').textContent = 'Loading roads…';
+    fetchRoads(bbox, z).then(({pieces, failed, total}) => {
+      if (id !== roads3dReq || !map3d) return;
+      const feats = [];
+      for (const pc of pieces) for (const path of pc.paths) feats.push({type: 'Feature', geometry: {type: 'LineString', coordinates: path},
+        properties: {color: pc.look.style.color, width: pc.look.style.weight, dashed: pc.look.style.dashArray ? 1 : 0, title: pc.title, kind: pc.look.kind}});
+      src.setData({type: 'FeatureCollection', features: feats});
+      $('#map3dMsg').textContent = failed === total ? 'The road services did not answer.' : failed ? 'Some road sources did not load.' : '';
+    });
+  }
+  function sync3dRoadsBtn() { const b = $('#roads3d'); if (b) b.setAttribute('aria-pressed', String(roadsCb.checked)); }
   async function open3d() {
     const box = $('#map3d'), msg = $('#map3dMsg');
     box.hidden = false; msg.textContent = 'Loading 3D…';
@@ -485,7 +514,7 @@ function initMap() {
     const c = map.getCenter(), z = Math.max(map.getZoom() - 1, 3);
     if (map3d) {
       map3d.resize(); map3d.jumpTo({center: [c.lng, c.lat], zoom: z});
-      map3d.getSource('over').setData(overlay3d()); msg.textContent = ''; return;
+      map3d.getSource('over').setData(overlay3d()); msg.textContent = ''; load3dRoads(); return;
     }
     map3d = new maplibregl.Map({
       container: 'map3dCanvas', center: [c.lng, c.lat], zoom: z, pitch: 60, bearing: 0, maxPitch: 85, attributionControl: {compact: true},
@@ -495,12 +524,15 @@ function initMap() {
           sat: {type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics'},
           topo: {type: 'raster', tiles: ['https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 16, attribution: 'USGS The National Map'},
           dem: {type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 15, attribution: 'Terrain Tiles on AWS'},
-          over: {type: 'geojson', data: overlay3d()}
+          over: {type: 'geojson', data: overlay3d()},
+          roads: {type: 'geojson', data: {type: 'FeatureCollection', features: []}}
         },
         layers: [
           {id: 'bg', type: 'background', paint: {'background-color': '#dfe8dc'}},
           {id: 'sat', type: 'raster', source: 'sat', layout: {visibility: base3d === 'sat' ? 'visible' : 'none'}},
           {id: 'topo', type: 'raster', source: 'topo', layout: {visibility: base3d === 'topo' ? 'visible' : 'none'}},
+          {id: 'roads-solid', type: 'line', source: 'roads', filter: ['==', ['get', 'dashed'], 0], layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': ['get', 'color'], 'line-width': ['get', 'width']}},
+          {id: 'roads-dash', type: 'line', source: 'roads', filter: ['==', ['get', 'dashed'], 1], paint: {'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-dasharray': [2, 1.5]}},
           {id: 'quiet', type: 'line', source: 'over', filter: ['==', ['get', 'k'], 'quiet'], paint: {'line-color': '#ff4fa3', 'line-width': 3.5}},
           {id: 'pts', type: 'circle', source: 'over', filter: ['!=', ['get', 'k'], 'quiet'],
             paint: {'circle-radius': ['match', ['get', 'k'], 'short', 8, 6], 'circle-color': ['match', ['get', 'k'], 'short', '#ffd21f', 'pin', '#2f5d3a', '#ff6a13'], 'circle-stroke-color': '#111', 'circle-stroke-width': 2}}
@@ -513,7 +545,13 @@ function initMap() {
     map3d.on('click', 'pts', e => { const f = e.features[0]; new maplibregl.Popup({offset: 8}).setLngLat(e.lngLat).setText(f.properties.name || '').addTo(map3d); });
     map3d.on('mouseenter', 'pts', () => { map3d.getCanvas().style.cursor = 'pointer'; });
     map3d.on('mouseleave', 'pts', () => { map3d.getCanvas().style.cursor = ''; });
-    map3d.on('load', () => { msg.textContent = ''; });
+    map3d.on('load', () => { msg.textContent = ''; load3dRoads(); });
+    map3d.on('moveend', load3dRoads);
+    for (const lid of ['roads-solid', 'roads-dash']) {
+      map3d.on('click', lid, e => { const p = e.features[0].properties; new maplibregl.Popup({offset: 6}).setLngLat(e.lngLat).setHTML(`<b>${esc(p.title)}</b><br>${esc(p.kind)}`).addTo(map3d); });
+      map3d.on('mouseenter', lid, () => { map3d.getCanvas().style.cursor = 'pointer'; });
+      map3d.on('mouseleave', lid, () => { map3d.getCanvas().style.cursor = ''; });
+    }
     map3d.on('error', () => { if (msg.textContent === 'Loading 3D…') msg.textContent = 'Some map tiles did not load.'; });
   }
   function close3d() {
@@ -523,6 +561,7 @@ function initMap() {
   }
   $('#open3d').addEventListener('click', open3d);
   $('#close3d').addEventListener('click', close3d);
+  $('#roads3d').addEventListener('click', () => { roadsCb.checked = !roadsCb.checked; applyRoads(); load3dRoads(); });
   document.querySelectorAll('[data-b3]').forEach(b => b.addEventListener('click', () => { base3d = b.dataset.b3; store.set('base3d', base3d); sync3dBase(); }));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close3d(); });
   sync3dBase();

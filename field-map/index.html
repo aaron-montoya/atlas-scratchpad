@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.19.3/dist/leaflet-geoman.css">
-<link rel="stylesheet" href="style.css?v=12082200">
+<link rel="stylesheet" href="style.css?v=12082300">
 </head>
 <body>
 <header class="top">
@@ -93,10 +93,11 @@
         <strong>3D view</strong>
         <button type="button" class="tool ghost" data-b3="sat" aria-pressed="true">Satellite</button>
         <button type="button" class="tool ghost" data-b3="topo" aria-pressed="false">USGS topo</button>
+        <button type="button" class="tool ghost" id="roads3d" aria-pressed="false">Roads</button>
         <span class="hint" id="map3dMsg"></span>
         <button type="button" class="tool" id="close3d">Back to 2D</button>
       </div>
-      <p class="map3d-help">Hold Ctrl and drag, or right-drag, to tilt and turn. Scroll to zoom. Shows your pins, the shortlist and the quiet water lines that are switched on.</p>
+      <p class="map3d-help">Hold Ctrl and drag, or right-drag, to tilt and turn. Scroll to zoom. Shows your pins, the shortlist, the quiet water lines that are switched on, and roads when Roads is on. Tap a road for its name and rating.</p>
     </div>
     <form class="coordbar" id="coordForm" autocomplete="off">
       <input id="coordIn" placeholder="Coordinates, e.g. 45.87066 -113.22433" aria-label="Coordinates to pin" enterkeyhint="go">
@@ -247,10 +248,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.19.3/dist/leaflet-geoman.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="data.js?v=12082200"></script>
-<script src="places.js?v=12082200"></script>
-<script src="springs.js?v=12082200"></script>
-<script src="quiet.js?v=12082200"></script>
-<script src="app.js?v=12082200"></script>
+<script src="data.js?v=12082300"></script>
+<script src="places.js?v=12082300"></script>
+<script src="springs.js?v=12082300"></script>
+<script src="quiet.js?v=12082300"></script>
+<script src="app.js?v=12082300"></script>
 </body>
 </html>
