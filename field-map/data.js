@@ -672,7 +672,8 @@ window.FIELD_DATA = {
     {
      "q": "How deep is the dang Hole?",
      "a": [
-      "“Deep enough.”"
+      "“Deep enough.”",
+      "[Aaron note: This is a joke, not a clue. The question quotes a line some guys yell in the Netflix Fenn documentary, and “Deep enough” is Justin playing along. It says nothing about what the Hole is.]"
      ]
     },
     {
