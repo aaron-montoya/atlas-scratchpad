@@ -394,8 +394,8 @@ function initMap() {
     const name = a.name || '', code = a.mtfcc_code || '';
     if (layer === 35 || code === 'S1500') return {kind: '4WD road (USGS)', style: {color: '#e8a200', weight: 2.5, dashArray: '6 4'}};
     if (code === 'S1740' || code === 'S1730' || code === 'S1780') return {kind: 'Private or service road (USGS code ' + code + '): public access not certain', style: {color: '#8b5cf6', weight: 2.5, dashArray: '6 4'}};
-    if (layer <= 31 || /byway|hwy|highway/i.test(name)) return {kind: /byway/i.test(name) ? 'Scenic byway' : 'Highway', style: {color: '#1a2f6b', weight: 5}};
-    return {kind: 'County or local road', style: {color: '#2f7de1', weight: 3.5}};
+    if (layer <= 31 || /byway|hwy|highway/i.test(name)) return {kind: /byway/i.test(name) ? 'Scenic byway' : 'Highway', style: {color: '#4a2c12', weight: 5}};
+    return {kind: 'County or local road', style: {color: '#b07a45', weight: 3.5}};
   }
   function queryRoads(url, bbox, fields, off, zoom) {
     if (zoom == null) zoom = map.getZoom();
