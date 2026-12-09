@@ -375,6 +375,82 @@ function initMap() {
   for (const el of [quietSl, quietMi]) el.addEventListener('input', applyQuiet);
   applyQuiet();
 
+  /* roads: Forest Service roads by maintenance level, plus USGS highways, byway, county and 4WD roads; loaded live for the view */
+  const roads = L.layerGroup();
+  const FS_ROADS = 'https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_RoadBasic_01/MapServer/';
+  const TNM_ROADS = 'https://carto.nationalmap.gov/arcgis/rest/services/transportation/MapServer/';
+  const ROAD_MIN_ZOOM = 10;
+  const roadsCb = $('#lyr-roads');
+  let roadsReq = 0;
+  const cap = t => String(t || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+  function fsStyle(a, closed) {
+    const lvl = parseInt(a.oper_maint_level, 10);
+    if (closed || lvl === 1) return {kind: 'Closed to vehicles (maintenance level 1 or closed to motorized use)', style: {color: '#8a8a8a', weight: 2.5, dashArray: '5 4'}};
+    if (lvl === 2) return {kind: 'High-clearance vehicles only (maintenance level 2)', style: {color: '#e8a200', weight: 3}};
+    if (lvl >= 3) return {kind: 'Suitable for passenger cars (maintenance level ' + lvl + ')', style: {color: '#1f9d3a', weight: 3.5}};
+    return {kind: 'Rating not recorded', style: {color: '#8a8a8a', weight: 2}};
+  }
+  function tnmStyle(a, layer) {
+    const name = a.name || '', code = a.mtfcc_code || '';
+    if (layer === 35 || code === 'S1500') return {kind: '4WD road (USGS)', style: {color: '#e8a200', weight: 2.5, dashArray: '6 4'}};
+    if (code === 'S1740' || code === 'S1730' || code === 'S1780') return {kind: 'Private or service road (USGS code ' + code + '): public access not certain', style: {color: '#8b5cf6', weight: 2.5, dashArray: '6 4'}};
+    if (layer <= 31 || /byway|hwy|highway/i.test(name)) return {kind: /byway/i.test(name) ? 'Scenic byway' : 'Highway', style: {color: '#1a2f6b', weight: 5}};
+    return {kind: 'County or local road', style: {color: '#2f7de1', weight: 3.5}};
+  }
+  function queryRoads(url, bbox, fields, off) {
+    const q = new URLSearchParams({where: '1=1', geometry: bbox, geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
+      outFields: fields, returnGeometry: 'true', outSR: '4326', geometryPrecision: '5', maxAllowableOffset: String(Math.max(0.00005, 0.6 / Math.pow(2, map.getZoom()))), resultOffset: String(off || 0), resultRecordCount: '2000', f: 'json'});
+    return fetch(url + '/query?' + q).then(r => r.json()).then(j => {
+      if (j.error) throw new Error(j.error.message);
+      const feats = j.features || [];
+      return j.exceededTransferLimit && (off || 0) < 6000 ? queryRoads(url, bbox, fields, (off || 0) + 2000).then(more => feats.concat(more)) : feats;
+    });
+  }
+  function drawRoad(f, look, popup) {
+    for (const path of (f.geometry && f.geometry.paths) || []) {
+      L.polyline(path.map(c => [c[1], c[0]]), {...look.style, opacity: .9, bubblingMouseEvents: false, pmIgnore: true})
+        .bindTooltip(popup.title, {sticky: true}).bindPopup(`<b>${esc(popup.title)}</b>${esc(look.kind)}${popup.extra ? '<br>' + popup.extra : ''}`).addTo(roads);
+    }
+  }
+  function loadRoads() {
+    if (!roadsCb.checked) return;
+    if (map.getZoom() < ROAD_MIN_ZOOM) { roads.clearLayers(); setStatus('roads', ''); $('#roadsMsg').textContent = 'Zoom in closer to load roads.'; return; }
+    const b = map.getBounds().pad(0.15), bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => v.toFixed(4)).join(',');
+    const id = ++roadsReq;
+    setStatus('roads', 'load'); $('#roadsMsg').textContent = 'Loading roads…';
+    const fsFields = 'id,name,oper_maint_level,surface_type,route_status';
+    Promise.allSettled([
+      ...[29, 30, 31, 32, 35].map(l => queryRoads(TNM_ROADS + l, bbox, 'name,mtfcc_code,federal_lands_route,state_route').then(fs => ({src: 'tnm', l, fs}))),
+      queryRoads(FS_ROADS + '0', bbox, fsFields).then(fs => ({src: 'fs', fs})),
+      queryRoads(FS_ROADS + '1', bbox, fsFields).then(fs => ({src: 'fsClosed', fs}))
+    ]).then(rs => {
+      if (id !== roadsReq) return;
+      roads.clearLayers();
+      let n = 0, failed = 0;
+      const ok = rs.filter(r => r.status === 'fulfilled' || (failed++, false)).map(r => r.value);
+      for (const r of ok.filter(r => r.src === 'tnm')) for (const f of r.fs) {
+        const a = f.attributes, look = tnmStyle(a, r.l);
+        drawRoad(f, look, {title: a.name || (a.federal_lands_route ? 'Forest road ' + a.federal_lands_route : 'Unnamed road'), extra: 'USGS road map'}); n++;
+      }
+      for (const r of ok.filter(r => r.src !== 'tnm')) for (const f of r.fs) {
+        const a = f.attributes, look = fsStyle(a, r.src === 'fsClosed');
+        const surf = a.surface_type ? cap(String(a.surface_type).replace(/^\w+ - /, '')) : '';
+        drawRoad(f, look, {title: 'Forest road ' + (a.id || '?') + (a.name ? ': ' + cap(a.name) : ''), extra: (surf ? 'Surface: ' + esc(surf) + '<br>' : '') + 'Forest Service road records'}); n++;
+      }
+      setStatus('roads', failed === rs.length ? 'err' : 'ok');
+      $('#roadsMsg').textContent = failed === rs.length ? 'The road services did not answer. Try again in a moment.'
+        : `${n.toLocaleString()} road pieces in this view.${failed ? ' Some road sources did not load.' : ''}`;
+    });
+  }
+  function applyRoads() {
+    store.set('roadsOn', roadsCb.checked);
+    if (roadsCb.checked) { roads.addTo(map); loadRoads(); } else { map.removeLayer(roads); roads.clearLayers(); $('#roadsMsg').textContent = ''; setStatus('roads', ''); }
+  }
+  roadsCb.checked = store.get('roadsOn', false);
+  roadsCb.addEventListener('change', applyRoads);
+  map.on('moveend', () => { if (roadsCb.checked) loadRoads(); });
+  applyRoads();
+
   const found = L.layerGroup().addTo(map);
   let foundList = [];
   $('#nameFind').addEventListener('submit', e => {

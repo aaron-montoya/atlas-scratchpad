@@ -258,3 +258,6 @@ mark{background:#ffd8bf;color:#000;border-radius:2px}
 .namefind .row2 button{flex:none;min-height:38px;padding:0 14px}
 .namebox .mini{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--muted);min-height:30px;margin:2px 0}
 .namebox .mini input{width:16px;height:16px;min-height:0;accent-color:var(--forest)}
+.legend.roadkey{display:block;list-style:none;padding:0;margin:6px 0 0}
+.legend.roadkey li{margin:3px 0}
+.legend.roadkey i{width:26px;height:4px;border:0;border-radius:2px;vertical-align:middle;margin-right:8px}
